@@ -1223,7 +1223,7 @@
         <div class="filter-actions">
           <button type="button" id="clear-filter-btn" class="clear-filter-btn">清除篩選</button>
           <button type="button" id="vendor-edit-btn" class="vendor-edit-btn">廠商清單</button>
-          <button type="button" id="sort-toggle-btn" class="checked-toggle-btn" aria-pressed="false">依新增時間</button>
+          <button type="button" id="sort-toggle-btn" class="checked-toggle-btn" aria-pressed="false" title="目前為正序">正序/倒序</button>
           <button type="button" id="checked-toggle-btn" class="checked-toggle-btn" aria-pressed="false">
             顯示已完成
           </button>
@@ -1305,12 +1305,13 @@
     const recordLinkPathsEl = document.getElementById("record-link-paths");
 
     let showCheckedRecords = false;
-    let sortByCreatedAt = false;
+    let sortDescending = false;
 
     function syncSortToggleBtn() {
-      sortToggleBtnEl.textContent = sortByCreatedAt ? "依手動順序" : "依新增時間";
-      sortToggleBtnEl.classList.toggle("is-on", sortByCreatedAt);
-      sortToggleBtnEl.setAttribute("aria-pressed", sortByCreatedAt ? "true" : "false");
+      sortToggleBtnEl.textContent = "正序/倒序";
+      sortToggleBtnEl.classList.toggle("is-on", sortDescending);
+      sortToggleBtnEl.setAttribute("aria-pressed", sortDescending ? "true" : "false");
+      sortToggleBtnEl.title = sortDescending ? "目前為倒序" : "目前為正序";
     }
 
     function syncCheckedToggleBtn() {
@@ -1441,13 +1442,7 @@
       return 0;
     }
 
-    function compareRecords(a, b) {
-      const tierA = orderTier(a);
-      const tierB = orderTier(b);
-      if (tierA !== tierB) return tierB - tierA;
-      if (sortByCreatedAt) {
-        return new Date(a.createdAt || 0).getTime() - new Date(b.createdAt || 0).getTime();
-      }
+    function compareManualOrder(a, b) {
       const orderA = Number.isFinite(a.sortOrder) ? a.sortOrder : null;
       const orderB = Number.isFinite(b.sortOrder) ? b.sortOrder : null;
       if (orderA == null && orderB == null) {
@@ -1457,6 +1452,14 @@
       if (orderB == null) return -1;
       if (orderA !== orderB) return orderA - orderB;
       return new Date(a.createdAt || 0).getTime() - new Date(b.createdAt || 0).getTime();
+    }
+
+    function compareRecords(a, b) {
+      const tierA = orderTier(a);
+      const tierB = orderTier(b);
+      if (tierA !== tierB) return tierB - tierA;
+      const cmp = compareManualOrder(a, b);
+      return sortDescending ? -cmp : cmp;
     }
 
     async function casSortOrder(id, nextOrder, expectedOrder) {
@@ -1490,7 +1493,12 @@
     async function ensureSortOrders() {
       if (!sortOrderSupported) return;
       if (records.every((record) => Number.isFinite(record.sortOrder))) return;
-      const ordered = [...records].sort(compareRecords);
+      const ordered = [...records].sort((a, b) => {
+        const tierA = orderTier(a);
+        const tierB = orderTier(b);
+        if (tierA !== tierB) return tierB - tierA;
+        return compareManualOrder(a, b);
+      });
       let next = ordered.reduce((max, record) => (
         Number.isFinite(record.sortOrder) ? Math.max(max, record.sortOrder) : max
       ), 0);
@@ -1515,7 +1523,7 @@
     }
 
     async function moveRecord(index, delta) {
-      if (movingRecord || sortByCreatedAt) return;
+      if (movingRecord) return;
       const entries = getFilteredRecordEntries();
       const pos = entries.findIndex((entry) => entry.index === index);
       const nextPos = pos + delta;
@@ -2554,9 +2562,8 @@
           ].filter(Boolean).join(" ");
 
           const pos = entries.findIndex((entry) => entry.index === index);
-          const canUp = !sortByCreatedAt && pos > 0 && orderTier(entries[pos - 1].r) === orderTier(r);
-          const canDown = !sortByCreatedAt && pos >= 0 && pos < entries.length - 1 && orderTier(entries[pos + 1].r) === orderTier(r);
-          const orderTitle = sortByCreatedAt ? "依新增時間排序時無法調整順序" : "";
+          const canUp = pos > 0 && orderTier(entries[pos - 1].r) === orderTier(r);
+          const canDown = pos >= 0 && pos < entries.length - 1 && orderTier(entries[pos + 1].r) === orderTier(r);
           const linkTitle = linkSourceId === r.id
             ? "再點一次可取消選取"
             : linkSourceId
@@ -2565,10 +2572,10 @@
           return `
           <div class="${itemClass}">
             <div class="record-order">
-              <button type="button" class="order-btn order-up" data-index="${index}" aria-label="上移" title="${orderTitle || "上移"}" ${canUp ? "" : "disabled"}>
+              <button type="button" class="order-btn order-up" data-index="${index}" aria-label="上移" title="上移" ${canUp ? "" : "disabled"}>
                 <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3.2 10.2 8 5.2 12.8 10.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
               </button>
-              <button type="button" class="order-btn order-down" data-index="${index}" aria-label="下移" title="${orderTitle || "下移"}" ${canDown ? "" : "disabled"}>
+              <button type="button" class="order-btn order-down" data-index="${index}" aria-label="下移" title="下移" ${canDown ? "" : "disabled"}>
                 <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3.2 5.8 8 10.8 12.8 5.8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
               </button>
             </div>
@@ -3828,7 +3835,7 @@
       renderRecords();
     });
     sortToggleBtnEl.addEventListener("click", () => {
-      sortByCreatedAt = !sortByCreatedAt;
+      sortDescending = !sortDescending;
       syncSortToggleBtn();
       renderRecords();
     });
