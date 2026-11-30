@@ -2333,10 +2333,6 @@
       return true;
     }
 
-    function resetFloorPicker() {
-      floorPicker?.clearAll();
-    }
-
     function getLocationValues() {
       if (!locationPicker) return { loc1: "", loc2: "", loc3: "" };
       const values = locationPicker.getValues(3);
@@ -2355,10 +2351,6 @@
         if (!labels[i]) return false;
       }
       return true;
-    }
-
-    function resetLocationPicker() {
-      locationPicker?.clearAll();
     }
 
     function parsePhotoUrls(raw) {
@@ -3004,12 +2996,9 @@
       }
 
       setStatus("已成功儲存。", "success");
-      form.reset();
+      descriptionEl.value = "";
+      categorySelect.selectedIndex = 0;
       clearPhotoInputs();
-      resetFloorPicker();
-      resetLocationPicker();
-      resetSelect(vendor2Select, "請先選擇 廠商1");
-      vendor2Select.disabled = true;
       serialInput.value = generateSerialNumber();
     });
   </script>
