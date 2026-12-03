@@ -804,6 +804,7 @@
 
   <script type="module">
     import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+    import { menusForZone, floorStorageKey, locationStorageKey } from "./check-menus.js";
 
     function getWorkZoneFromUrl() {
       const params = new URLSearchParams(window.location.search);
@@ -827,15 +828,8 @@
       勾選2: "勾選人2",
     };
 
-    /** 與 check.html「分類」下拉選項一致，用於篩選 */
-    const CATEGORY_OPTIONS = ["設備", "清潔", "維修", "巡檢", "其他"];
-    /** 與 check.html「樓層」下拉選項一致，用於篩選 */
-    const FLOOR_OPTIONS = ["1F", "2F", "3F", "B1", "B2"];
-    /** 與 check.html「位置」階層一致，用於關聯式篩選 */
-    const LOCATION_TREE = {
-      A區: { 一段: ["A-一段-001", "A-一段-002"], 二段: ["A-二段-001"] },
-      B區: { 北側: ["B-北側-101"], 南側: ["B-南側-201"] },
-    };
+    /** 目前工區的位置選單，與 check.html 同一份（含該工區已儲存的調整） */
+    let locationTree = {};
 
     /** 合併欄：多個 DB 欄位 → 一個表頭 */
     const MERGE_LOCATION = ["位置1", "位置2", "位置3"];
@@ -981,9 +975,64 @@
       select.disabled = disabled;
     }
 
-    fillFilterSelectWithOptions(loc1FilterEl, Object.keys(LOCATION_TREE), false);
-    resetFilterSelect(loc2FilterEl, true);
-    resetFilterSelect(loc3FilterEl, true);
+    function preserveFilterSelect(select, optionList, disabled) {
+      const prev = select.value;
+      fillFilterSelectWithOptions(select, optionList, disabled);
+      if (prev && [...select.options].some((o) => o.value === prev)) {
+        select.value = prev;
+      }
+    }
+
+    function fillVendorFilter(select, groups) {
+      const prev = select.value;
+      select.innerHTML = `<option value="">全部</option>`;
+      for (const group of groups) {
+        const og = document.createElement("optgroup");
+        og.label = group.group;
+        for (const opt of group.options) {
+          const o = document.createElement("option");
+          o.value = opt;
+          o.textContent = opt;
+          og.appendChild(o);
+        }
+        select.appendChild(og);
+      }
+      select.disabled = false;
+      if (prev && [...select.options].some((o) => o.value === prev)) {
+        select.value = prev;
+      }
+    }
+
+    function applyCheckMenus() {
+      const menus = menusForZone(WORK_ZONE_VALUE);
+      locationTree = menus.locationTree;
+      preserveFilterSelect(categoryFilterEl, menus.categories, false);
+      fillVendorFilter(vendor2FilterEl, menus.vendorGroups);
+      preserveFilterSelect(floorFilterEl, menus.floors, false);
+
+      const prev1 = loc1FilterEl.value;
+      const prev2 = loc2FilterEl.value;
+      const prev3 = loc3FilterEl.value;
+      fillFilterSelectWithOptions(loc1FilterEl, Object.keys(locationTree), false);
+      if (prev1 && locationTree[prev1]) {
+        loc1FilterEl.value = prev1;
+        const level2 = Object.keys(locationTree[prev1] || {});
+        fillFilterSelectWithOptions(loc2FilterEl, level2, level2.length === 0);
+        if (prev2 && Object.prototype.hasOwnProperty.call(locationTree[prev1], prev2)) {
+          loc2FilterEl.value = prev2;
+          const level3 = locationTree[prev1][prev2] || [];
+          fillFilterSelectWithOptions(loc3FilterEl, level3, level3.length === 0);
+          if (prev3 && level3.includes(prev3)) loc3FilterEl.value = prev3;
+        } else {
+          resetFilterSelect(loc3FilterEl, true);
+        }
+      } else {
+        resetFilterSelect(loc2FilterEl, true);
+        resetFilterSelect(loc3FilterEl, true);
+      }
+    }
+
+    applyCheckMenus();
 
     loc1FilterEl.addEventListener("change", () => {
       const v1 = loc1FilterEl.value.trim();
@@ -991,7 +1040,7 @@
         resetFilterSelect(loc2FilterEl, true);
         resetFilterSelect(loc3FilterEl, true);
       } else {
-        const level2 = Object.keys(LOCATION_TREE[v1] || {});
+        const level2 = Object.keys(locationTree[v1] || {});
         fillFilterSelectWithOptions(loc2FilterEl, level2, level2.length === 0);
         resetFilterSelect(loc3FilterEl, true);
       }
@@ -1006,7 +1055,7 @@
         renderFilteredTable();
         return;
       }
-      const level3 = LOCATION_TREE[v1]?.[v2] || [];
+      const level3 = locationTree[v1]?.[v2] || [];
       fillFilterSelectWithOptions(loc3FilterEl, level3, level3.length === 0);
       renderFilteredTable();
     });
@@ -1028,24 +1077,11 @@
       renderFilteredTable();
     });
     document.getElementById("clear-location-filter").addEventListener("click", () => {
-      fillFilterSelectWithOptions(loc1FilterEl, Object.keys(LOCATION_TREE), false);
+      fillFilterSelectWithOptions(loc1FilterEl, Object.keys(locationTree), false);
       resetFilterSelect(loc2FilterEl, true);
       resetFilterSelect(loc3FilterEl, true);
       renderFilteredTable();
     });
-
-    for (const opt of CATEGORY_OPTIONS) {
-      const o = document.createElement("option");
-      o.value = opt;
-      o.textContent = opt;
-      categoryFilterEl.appendChild(o);
-    }
-    for (const opt of FLOOR_OPTIONS) {
-      const o = document.createElement("option");
-      o.value = opt;
-      o.textContent = opt;
-      floorFilterEl.appendChild(o);
-    }
     function setStatus(msg, kind) {
       statusEl.textContent = msg || "";
       statusEl.className = kind === "error" ? "error" : kind === "ok" ? "ok" : "";
@@ -1593,25 +1629,7 @@
       }
 
       recordsCache = sortRowsStable(data || []);
-      populateVendor2FilterFromCache();
       renderFilteredTable();
-    }
-
-    /** 依目前快取資料建立「廠商2」選項（不重複、排序），並盡量保留已選值 */
-    function populateVendor2FilterFromCache() {
-      const prev = vendor2FilterEl.value;
-      const set = new Set();
-      for (const r of recordsCache || []) {
-        const v = r["廠商2"];
-        if (v !== null && v !== undefined && String(v).trim() !== "") {
-          set.add(String(v).trim());
-        }
-      }
-      const list = [...set].sort((a, b) => a.localeCompare(b, "zh-Hant"));
-      fillFilterSelectWithOptions(vendor2FilterEl, list, false);
-      if (prev && set.has(prev)) {
-        vendor2FilterEl.value = prev;
-      }
     }
 
     recordsListEl.addEventListener("click", async (e) => {
@@ -1725,6 +1743,14 @@
     });
     floorFilterEl.addEventListener("change", () => {
       renderFilteredTable();
+    });
+
+    window.addEventListener("storage", (e) => {
+      const floorKey = floorStorageKey(WORK_ZONE_VALUE);
+      const locationKey = locationStorageKey(WORK_ZONE_VALUE);
+      if (e.key !== floorKey && e.key !== locationKey) return;
+      applyCheckMenus();
+      if (recordsCache) renderFilteredTable();
     });
 
     loadRecords();
