@@ -256,10 +256,32 @@ function buildMultipart(metadata, fileBuffer, mimeType) {
   };
 }
 
+function readOAuthEnv(name) {
+  let value = String(process.env[name] || "").replace(/^\uFEFF/, "").trim();
+  if (
+    (value.startsWith('"') && value.endsWith('"')) ||
+    (value.startsWith("'") && value.endsWith("'"))
+  ) {
+    value = value.slice(1, -1).trim();
+  }
+  return value;
+}
+
+function safeMimeType(raw) {
+  const mime = String(raw || "").split(";")[0].trim().toLowerCase();
+  if (/^[a-z0-9!#$&^_.+-]+\/[a-z0-9!#$&^_.+-]+$/.test(mime)) return mime;
+  return "application/octet-stream";
+}
+
+function isFolderAccessError(error) {
+  const message = String(error?.message || "");
+  return /notFound|file not found|invalidParent|insufficientFilePermissions|insufficientPermissions|parent|forbidden|bad request/i.test(message);
+}
+
 async function getAccessToken() {
-  const clientId = process.env.GOOGLE_OAUTH_CLIENT_ID || "";
-  const clientSecret = process.env.GOOGLE_OAUTH_CLIENT_SECRET || "";
-  const refreshToken = process.env.GOOGLE_OAUTH_REFRESH_TOKEN || "";
+  const clientId = readOAuthEnv("GOOGLE_OAUTH_CLIENT_ID");
+  const clientSecret = readOAuthEnv("GOOGLE_OAUTH_CLIENT_SECRET");
+  const refreshToken = readOAuthEnv("GOOGLE_OAUTH_REFRESH_TOKEN");
   if (!clientId || !clientSecret || !refreshToken) {
     throw new Error("尚未完成 Google 擁有者授權，請先開啟 /api/drive-oauth 設定");
   }
@@ -274,9 +296,20 @@ async function getAccessToken() {
       refresh_token: refreshToken
     })
   });
-  const data = await response.json();
+  let data = {};
+  try {
+    data = await response.json();
+  } catch (_) {
+    data = {};
+  }
   if (!response.ok || !data.access_token) {
-    throw new Error(data.error_description || data.error || "無法取得 Google 授權");
+    const code = String(data.error || "").trim();
+    const detail = String(data.error_description || "").trim();
+    const summary = [code, detail].filter(Boolean).join("：") || `無法取得 Google 授權（HTTP ${response.status}）`;
+    if (/invalid_grant|invalid_client|unauthorized_client|invalid_request/i.test(code)) {
+      throw new Error(`${summary}。請開啟 /api/drive-oauth，用檔案櫃的 Google 帳號重新授權，更新 Vercel 的 GOOGLE_OAUTH_REFRESH_TOKEN 後重新部署。`);
+    }
+    throw new Error(summary);
   }
   return data.access_token;
 }
@@ -355,7 +388,7 @@ async function handleSession(req, res) {
     return;
   }
   const fileName = safeFileName(body.fileName);
-  const mimeType = String(body.mimeType || "application/octet-stream").split(";")[0] || "application/octet-stream";
+  const mimeType = safeMimeType(body.mimeType);
   const fileSize = Number(body.fileSize || 0);
   if (!fileSize || fileSize < 1) {
     sendJson(res, 400, { error: "檔案是空的" });
@@ -366,19 +399,14 @@ async function handleSession(req, res) {
     return;
   }
 
-  const folderId = String(process.env.GOOGLE_DRIVE_FOLDER_ID || DEFAULT_FOLDER_ID).trim();
+  const folderId = readOAuthEnv("GOOGLE_DRIVE_FOLDER_ID") || DEFAULT_FOLDER_ID;
   const accessToken = await getAccessToken();
-  const metadata = {
-    name: fileName,
-    parents: folderId ? [folderId] : undefined
-  };
-  // 不帶 Origin。瀏覽器來源若未列入 Google 授權，Google 會以 Bad Request 拒絕工作階段。
-  const uploadUrl = await startResumableUpload({
+  const uploadUrl = await startUploadSession({
     accessToken,
-    metadata,
+    fileName,
     mimeType,
     fileSize,
-    origin: ""
+    folderId
   });
 
   sendJson(res, 200, { uploadUrl, mimeType, fileSize, direct: false });
@@ -435,7 +463,7 @@ async function handleChunk(req, res) {
 
 async function postMultipartToDrive(accessToken, metadata, fileBuffer, mimeType) {
   const { body, contentType } = buildMultipart(metadata, fileBuffer, mimeType);
-  const uploadRes = await fetch(DRIVE_UPLOAD_URL, {
+  const uploadRes = await googleRawRequest(DRIVE_UPLOAD_URL, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${accessToken}`,
@@ -443,14 +471,8 @@ async function postMultipartToDrive(accessToken, metadata, fileBuffer, mimeType)
     },
     body
   });
-  const raw = await uploadRes.text();
-  let uploaded = {};
-  try {
-    uploaded = raw ? JSON.parse(raw) : {};
-  } catch (_) {
-    uploaded = { raw };
-  }
-  if (!uploadRes.ok) {
+  const uploaded = parseGoogleBody(uploadRes.body);
+  if (uploadRes.status < 200 || uploadRes.status >= 300) {
     const error = new Error(googleErrorText(uploaded, uploadRes.status));
     error.statusCode = uploadRes.status;
     throw error;
@@ -458,21 +480,47 @@ async function postMultipartToDrive(accessToken, metadata, fileBuffer, mimeType)
   return uploaded;
 }
 
-async function handleLegacyUpload(req, res, fileBuffer) {
-  const fileName = safeFileName(req.headers["x-file-name"]);
-  const mimeType = String(req.headers["content-type"] || "application/octet-stream").split(";")[0] || "application/octet-stream";
-  const folderId = String(process.env.GOOGLE_DRIVE_FOLDER_ID || DEFAULT_FOLDER_ID).trim();
-  const accessToken = await getAccessToken();
+async function startUploadSession({ accessToken, fileName, mimeType, fileSize, folderId }) {
   const metadata = { name: fileName };
   if (folderId) metadata.parents = [folderId];
-  let uploaded;
   try {
-    uploaded = await postMultipartToDrive(accessToken, metadata, fileBuffer, mimeType);
+    // 不帶 Origin。瀏覽器來源若未列入 Google 授權，Google 會以 Bad Request 拒絕工作階段。
+    return await startResumableUpload({
+      accessToken,
+      metadata,
+      mimeType,
+      fileSize,
+      origin: ""
+    });
   } catch (error) {
-    const message = String(error?.message || "");
-    if (!folderId || !/notFound|file not found|parent|bad request/i.test(message)) throw error;
-    uploaded = await postMultipartToDrive(accessToken, { name: fileName }, fileBuffer, mimeType);
+    if (!folderId || !isFolderAccessError(error)) throw error;
+    return startResumableUpload({
+      accessToken,
+      metadata: { name: fileName },
+      mimeType,
+      fileSize,
+      origin: ""
+    });
   }
+}
+
+async function uploadMultipartWithFolderFallback(accessToken, fileName, fileBuffer, mimeType, folderId) {
+  const metadata = { name: fileName };
+  if (folderId) metadata.parents = [folderId];
+  try {
+    return await postMultipartToDrive(accessToken, metadata, fileBuffer, mimeType);
+  } catch (error) {
+    if (!folderId || !isFolderAccessError(error)) throw error;
+    return postMultipartToDrive(accessToken, { name: fileName }, fileBuffer, mimeType);
+  }
+}
+
+async function handleLegacyUpload(req, res, fileBuffer) {
+  const fileName = safeFileName(req.headers["x-file-name"]);
+  const mimeType = safeMimeType(req.headers["content-type"]);
+  const folderId = readOAuthEnv("GOOGLE_DRIVE_FOLDER_ID") || DEFAULT_FOLDER_ID;
+  const accessToken = await getAccessToken();
+  const uploaded = await uploadMultipartWithFolderFallback(accessToken, fileName, fileBuffer, mimeType, folderId);
 
   sendJson(res, 200, {
     id: uploaded.id,
