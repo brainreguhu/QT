@@ -734,11 +734,14 @@
           <button type="button" class="btn filter-clear" id="clear-category-filter">清除</button>
         </div>
         <div class="filter-group">
-          <label for="vendor2-filter" class="filter-label">廠商</label>
-          <select id="vendor2-filter" class="filter-select" aria-label="依廠商2篩選">
+          <span class="filter-label">廠商</span>
+          <select id="vendor1-filter" class="filter-select" aria-label="依廠商1篩選">
             <option value="">全部</option>
           </select>
-          <button type="button" class="btn filter-clear" id="clear-vendor2-filter">清除</button>
+          <select id="vendor2-filter" class="filter-select" aria-label="依廠商2篩選" disabled>
+            <option value="">全部</option>
+          </select>
+          <button type="button" class="btn filter-clear" id="clear-vendor-filter">清除</button>
         </div>
         <div class="filter-group filter-group--status-start">
           <span class="filter-label">隱藏已完成</span>
@@ -828,8 +831,9 @@
       勾選2: "勾選人2",
     };
 
-    /** 目前工區的位置選單，與 check.html 同一份（含該工區已儲存的調整） */
+    /** 目前工區的位置、廠商選單，與 check.html 同一份 */
     let locationTree = {};
+    let vendorTree = {};
     let sharedMenuConfigs = null;
 
     /** 合併欄：多個 DB 欄位 → 一個表頭 */
@@ -884,6 +888,7 @@
     const loc1FilterEl = document.getElementById("loc1-filter");
     const loc2FilterEl = document.getElementById("loc2-filter");
     const loc3FilterEl = document.getElementById("loc3-filter");
+    const vendor1FilterEl = document.getElementById("vendor1-filter");
     const vendor2FilterEl = document.getElementById("vendor2-filter");
     const viewModeToggleEl = document.getElementById("view-mode-toggle");
     const viewModeTextEl = document.getElementById("view-mode-text");
@@ -984,23 +989,19 @@
       }
     }
 
-    function fillVendorFilter(select, groups) {
-      const prev = select.value;
-      select.innerHTML = `<option value="">全部</option>`;
-      for (const group of groups) {
-        const og = document.createElement("optgroup");
-        og.label = group.group;
-        for (const opt of group.options) {
-          const o = document.createElement("option");
-          o.value = opt;
-          o.textContent = opt;
-          og.appendChild(o);
-        }
-        select.appendChild(og);
-      }
-      select.disabled = false;
-      if (prev && [...select.options].some((o) => o.value === prev)) {
-        select.value = prev;
+    function applyVendorFilters(groups) {
+      vendorTree = {};
+      for (const group of groups) vendorTree[group.group] = group.options.slice();
+      const prev1 = vendor1FilterEl.value;
+      const prev2 = vendor2FilterEl.value;
+      fillFilterSelectWithOptions(vendor1FilterEl, Object.keys(vendorTree), false);
+      if (prev1 && Object.prototype.hasOwnProperty.call(vendorTree, prev1)) {
+        vendor1FilterEl.value = prev1;
+        const level2 = vendorTree[prev1] || [];
+        fillFilterSelectWithOptions(vendor2FilterEl, level2, level2.length === 0);
+        if (prev2 && level2.includes(prev2)) vendor2FilterEl.value = prev2;
+      } else {
+        resetFilterSelect(vendor2FilterEl, true);
       }
     }
 
@@ -1032,7 +1033,7 @@
       const menus = menusForZone(WORK_ZONE_VALUE, sharedMenuConfigs);
       locationTree = menus.locationTree;
       preserveFilterSelect(categoryFilterEl, menus.categories, false);
-      fillVendorFilter(vendor2FilterEl, menus.vendorGroups);
+      applyVendorFilters(menus.vendorGroups);
       preserveFilterSelect(floorFilterEl, menus.floors, false);
 
       const prev1 = loc1FilterEl.value;
@@ -1093,8 +1094,22 @@
       categoryFilterEl.selectedIndex = 0;
       renderFilteredTable();
     });
-    document.getElementById("clear-vendor2-filter").addEventListener("click", () => {
-      vendor2FilterEl.selectedIndex = 0;
+    vendor1FilterEl.addEventListener("change", () => {
+      const v1 = vendor1FilterEl.value.trim();
+      if (!v1) {
+        resetFilterSelect(vendor2FilterEl, true);
+      } else {
+        const level2 = vendorTree[v1] || [];
+        fillFilterSelectWithOptions(vendor2FilterEl, level2, level2.length === 0);
+      }
+      renderFilteredTable();
+    });
+    vendor2FilterEl.addEventListener("change", () => {
+      renderFilteredTable();
+    });
+    document.getElementById("clear-vendor-filter").addEventListener("click", () => {
+      fillFilterSelectWithOptions(vendor1FilterEl, Object.keys(vendorTree), false);
+      resetFilterSelect(vendor2FilterEl, true);
       renderFilteredTable();
     });
     document.getElementById("clear-floor-filter").addEventListener("click", () => {
@@ -1574,6 +1589,7 @@
       }
 
       const catFilter = categoryFilterEl.value.trim();
+      const vendor1Filter = vendor1FilterEl.value.trim();
       const vendor2Filter = vendor2FilterEl.value.trim();
       const floorFilter = floorFilterEl.value.trim();
       let rows = recordsCache;
@@ -1582,6 +1598,13 @@
       }
       if (vendor2Filter !== "") {
         rows = rows.filter((r) => String(r["廠商2"] ?? "").trim() === vendor2Filter);
+      } else if (vendor1Filter !== "") {
+        const names = new Set(vendorTree[vendor1Filter] || []);
+        rows = rows.filter((r) => {
+          const vendor1 = String(r["廠商1"] ?? "").trim();
+          const vendor2 = String(r["廠商2"] ?? "").trim();
+          return vendor1 === vendor1Filter || names.has(vendor2);
+        });
       }
       if (doneFilterCheckEl.checked) {
         rows = rows.filter((r) => !isTruthy(r["勾選1"]));
@@ -1756,9 +1779,6 @@
     });
 
     categoryFilterEl.addEventListener("change", () => {
-      renderFilteredTable();
-    });
-    vendor2FilterEl.addEventListener("change", () => {
       renderFilteredTable();
     });
     doneFilterCheckEl.addEventListener("change", () => {
