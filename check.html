@@ -926,14 +926,24 @@
       margin-bottom: 14px;
     }
     .submit-preview-line {
+      display: grid;
+      grid-template-columns: 3.2em minmax(0, 1fr);
+      column-gap: 10px;
+      align-items: center;
       margin: 0;
-      color: #fff;
-      font-size: 16px;
       font-weight: 700;
       line-height: 1.45;
+    }
+    .submit-preview-label {
+      color: #8b9cb3;
+      font-size: 16px;
+    }
+    .submit-preview-value {
+      color: #fff;
+      font-size: 16px;
       word-break: break-word;
     }
-    .submit-preview-line--accent {
+    .submit-preview-value--accent {
       color: #ffb020;
       font-size: 18px;
     }
@@ -3097,8 +3107,14 @@
 
     function previewLine(label, value, accent) {
       const line = document.createElement("p");
-      line.className = accent ? "submit-preview-line submit-preview-line--accent" : "submit-preview-line";
-      line.textContent = `${label}　${value || "（無）"}`;
+      line.className = "submit-preview-line";
+      const name = document.createElement("span");
+      name.className = "submit-preview-label";
+      name.textContent = label;
+      const text = document.createElement("span");
+      text.className = accent ? "submit-preview-value submit-preview-value--accent" : "submit-preview-value";
+      text.textContent = value || "（無）";
+      line.append(name, text);
       return line;
     }
 
