@@ -3286,14 +3286,14 @@
     function openSubmitPreview(snapshot) {
       pendingSubmit = snapshot;
       submitPreviewBodyEl.replaceChildren(
+        previewLine("樓層", snapshot.floor),
         previewLine("位置1", snapshot.loc1),
         previewLine("位置2", snapshot.loc2, true),
         previewLine("位置3", snapshot.loc3, true),
         previewLine("廠商1", snapshot.vendor1),
         previewLine("廠商2", snapshot.vendor2, true),
         previewLine("說明", snapshot.description, true),
-        previewLine("分類", snapshot.category),
-        previewLine("樓層", snapshot.floor)
+        previewLine("分類", snapshot.category)
       );
       submitPreviewEl.hidden = false;
       submitPreviewEl.setAttribute("aria-hidden", "false");
