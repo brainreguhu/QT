@@ -1,0 +1,3264 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>旅行行程</title>
+  <style>
+    :root {
+      --bg: #f7e8f3;
+      --panel: #e7f2fc;
+      --border: #e3c6ea;
+      --text: #5c4568;
+      --muted: #9a82a8;
+      --accent: #e989b8;
+      --accent-soft: rgba(233, 137, 184, 0.22);
+      --lilac: #d4c2f5;
+      --sky: #c5dff8;
+      --danger: #e08aa0;
+      --line: #fff;
+      --frame: #c4538c;
+      color-scheme: light;
+    }
+
+    * { box-sizing: border-box; }
+
+    html {
+      min-height: 100%;
+      background: linear-gradient(165deg, #f8c5de 0%, #e4d2f8 46%, #cfe4fb 100%);
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      padding: 24px 16px 40px;
+      font-family: "Segoe UI", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+      font-size: 16px;
+      color: var(--text);
+      line-height: 1.4;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .page {
+      width: 100%;
+      max-width: 1112px;
+      margin: 0 auto;
+    }
+
+    .page-header {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 18px;
+      min-height: 38px;
+    }
+
+    .page-title-wrap {
+      margin: 0;
+      min-width: 0;
+      max-width: min(420px, calc(100% - 190px));
+    }
+
+    .page-title {
+      display: block;
+      width: 100%;
+      margin: 0;
+      border: 0;
+      border-radius: 10px;
+      padding: 4px 8px;
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      text-align: center;
+    }
+
+    .page-title:focus {
+      outline: none;
+      background: rgba(255, 255, 255, 0.72);
+    }
+
+    .page-title::placeholder {
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .back-btn {
+      position: absolute;
+      left: 0;
+      display: inline-flex;
+      align-items: center;
+      text-decoration: none;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 12px;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 600;
+      background: transparent;
+      font-family: inherit;
+    }
+
+    .back-btn:hover {
+      color: var(--accent);
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .add-day-btn {
+      position: absolute;
+      right: 0;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 12px;
+      background: transparent;
+      color: var(--accent);
+      font: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .add-day-btn:hover {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .planner {
+      display: grid;
+      grid-template-columns: minmax(372px, 473px) auto minmax(0, 519px) auto;
+      column-gap: 12px;
+      align-items: start;
+    }
+
+    .nav-btn,
+    .add-stop,
+    .leg-insert,
+    .leg-transfer,
+    .leg-ride-remove,
+    .stop-alt,
+    .stop-nav,
+    .stop-cancel,
+    .stop-drag,
+    .stop-badge,
+    .stop-remove {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-family: inherit;
+      line-height: 0;
+      padding: 0;
+    }
+
+    .nav-btn svg,
+    .add-stop svg,
+    .leg-insert svg,
+    .leg-transfer svg,
+    .leg-ride-remove svg,
+    .stop-alt svg,
+    .stop-cancel svg,
+    .stop-drag svg,
+    .stop-remove svg {
+      display: block;
+      flex: 0 0 auto;
+    }
+
+    .nav-btn svg { width: 20px; height: 20px; }
+    .add-stop svg,
+    .leg-insert svg,
+    .leg-transfer svg { width: 18px; height: 18px; }
+    .stop-alt svg,
+    .stop-cancel svg,
+    .stop-drag svg,
+    .stop-remove svg { width: 14px; height: 14px; }
+
+    .nav-btn {
+      position: sticky;
+      top: 22px;
+      width: 42px;
+      height: 42px;
+      flex: 0 0 auto;
+      margin-top: 22px;
+      font-size: 22px;
+      cursor: pointer;
+      z-index: 5;
+    }
+
+    .nav-btn:hover:not(:disabled),
+    .add-stop:hover,
+    .leg-insert:hover,
+    .leg-ride-remove:hover,
+    .stop-alt:hover,
+    .stop-nav:hover:not(.is-off),
+    .stop-cancel:hover,
+    .stop-drag:hover,
+    .stop-remove:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .nav-btn:disabled {
+      opacity: 0.35;
+      cursor: default;
+    }
+
+    .day-stage { display: contents; }
+
+    .day-map-wrap { grid-column: 1; grid-row: 1; }
+
+    #day-prev { grid-column: 2; grid-row: 1; }
+
+    .day-card { grid-column: 3; grid-row: 1; }
+
+    #day-next { grid-column: 4; grid-row: 1; }
+
+    .day-map-wrap {
+      position: sticky;
+      top: 22px;
+      height: 90vh;
+      min-height: 320px;
+      border: 3px solid var(--frame);
+      border-radius: 18px;
+      overflow: hidden;
+      background: #e7f2fc;
+    }
+
+    .day-map {
+      width: 100%;
+      height: 100%;
+    }
+
+    .day-map-empty {
+      position: absolute;
+      left: 12px;
+      right: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      z-index: 1;
+      margin: 0;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: rgba(255, 244, 248, 0.94);
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 700;
+      line-height: 1.4;
+      text-align: center;
+      pointer-events: none;
+    }
+
+    .route-marker {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex: 0 0 auto;
+      width: 32px;
+      height: 32px;
+      padding: 0;
+      border: 3px solid var(--frame);
+      border-radius: 50%;
+      background: var(--accent);
+      color: #fff;
+      font: inherit;
+      font-size: 15px;
+      font-weight: 900;
+      line-height: 1;
+      cursor: pointer;
+      box-shadow: 0 2px 6px rgba(92, 69, 104, 0.28);
+    }
+
+    .day-card {
+      position: relative;
+      width: 100%;
+      max-width: 519px;
+      margin-bottom: 18px;
+      border: 3px solid var(--frame);
+      border-radius: 18px;
+      background: var(--panel);
+    }
+
+    .day-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin: 0 16px;
+      padding: 16px 4px 12px;
+      border-bottom: 3px solid var(--frame);
+    }
+
+    .day-tools {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .day-total {
+      color: var(--accent);
+      font-size: 14px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .day-total b { font-size: 18px; }
+
+    .day-name {
+      display: flex;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 8px 10px;
+      min-width: 0;
+    }
+
+    .day-head h2 {
+      margin: 0;
+      font-size: 28px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+    }
+
+    .day-date {
+      display: inline-flex;
+      align-items: baseline;
+      min-width: 0;
+    }
+
+    .day-date input {
+      width: 11.2ch;
+      border: 0;
+      border-radius: 8px;
+      padding: 2px 2px 2px 4px;
+      background: transparent;
+      color: var(--text);
+      font: inherit;
+      font-size: 16px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.02em;
+    }
+
+    .day-date input::placeholder {
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 400;
+      letter-spacing: 0;
+    }
+
+    .day-date input:focus {
+      outline: none;
+      background: #fff;
+    }
+
+    .day-weekday {
+      color: var(--accent);
+      font-size: 15px;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+
+    .day-weekday:empty { display: none; }
+
+    .day-delete {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      padding: 4px 2px;
+    }
+
+    .day-delete:hover { color: var(--danger); }
+
+    .day-body {
+      padding: 4px 12px 10px;
+      min-height: 132px;
+    }
+
+    .day-empty {
+      display: grid;
+      place-items: center;
+      min-height: 120px;
+      color: var(--muted);
+      font-weight: 700;
+    }
+
+    .stop-group {
+      margin: 8px 8px 0 16px;
+    }
+
+    .stop-group:first-child { margin-top: 16px; }
+
+    .stop {
+      position: relative;
+      border: 3px solid var(--frame);
+      border-radius: 18px;
+      background: #fff4f8;
+    }
+
+    .stop.is-cancelled {
+      border-color: #c4a0ab;
+      background: #e7eef2;
+    }
+
+    .cancel-split {
+      height: 3px;
+      margin: 18px 8px 0 16px;
+      border-radius: 999px;
+      background: var(--frame);
+    }
+
+    .stop-group:has(.is-cancelled) {
+      margin-top: 32px;
+    }
+
+    .stop-group:has(.is-cancelled) + .stop-group:has(.is-cancelled) {
+      margin-top: 8px;
+    }
+
+    .stop-backup {
+      margin-top: 14px;
+      margin-left: 22px;
+      border-style: dashed;
+      background: #f4f7fd;
+    }
+
+    .backup-tag {
+      position: absolute;
+      top: -11px;
+      left: 14px;
+      z-index: 1;
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      padding: 0 6px;
+      border-radius: 999px;
+      background: #f4f7fd;
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 800;
+      line-height: 1.4;
+      white-space: nowrap;
+    }
+
+    .backup-tag span {
+      font-family: "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif;
+      font-size: 13px;
+      font-weight: 400;
+      line-height: 1;
+    }
+
+    .stop-badge,
+    .stop-alt,
+    .stop-drag,
+    .stop-remove {
+      position: absolute;
+      z-index: 1;
+    }
+
+    .stop-badge {
+      top: -18px;
+      left: -18px;
+      width: 42px;
+      height: 42px;
+      border: 3px solid var(--frame);
+      background: var(--accent);
+      color: var(--line);
+      font-size: 20px;
+      font-weight: 900;
+    }
+
+    .stop-alt,
+    .stop-nav,
+    .stop-cancel,
+    .stop-drag,
+    .stop-remove {
+      top: -14px;
+      width: 30px;
+      height: 30px;
+      background: #fff4f8;
+      font-size: 16px;
+    }
+
+    .stop-alt {
+      right: 90px;
+      cursor: pointer;
+      font-family: "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif;
+      font-size: 18px;
+      line-height: 1;
+    }
+
+    .stop-alt.is-on,
+    .stop-alt[aria-expanded="true"] {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .stop-remove {
+      right: 14px;
+      cursor: pointer;
+    }
+
+    .stop-cancel {
+      cursor: pointer;
+      border-color: #c9aeb6;
+    }
+
+    .stop-cancel.is-on {
+      border-color: #c4a0ab;
+      background: #f4e7ec;
+      color: #8d6674;
+    }
+
+    .stop-drag {
+      right: 52px;
+      cursor: grab;
+      touch-action: none;
+      font-size: 16px;
+      font-weight: 700;
+      line-height: 1;
+    }
+
+    .stop-drag:active { cursor: grabbing; }
+
+    .stop.is-dragging { opacity: 0.45; }
+
+    .stop.is-drop { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+    .stop-grid {
+      display: grid;
+      grid-template-columns: 170px minmax(0, 1fr);
+      gap: 10px;
+      align-items: stretch;
+      min-height: 168px;
+      padding: 16px 10px 14px;
+    }
+
+    .map-slot {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      min-height: 148px;
+      overflow: hidden;
+      border: 1px dashed var(--border);
+      border-radius: 8px;
+      color: var(--muted);
+      font-size: 14px;
+      font-weight: 800;
+      line-height: 1.25;
+      text-align: center;
+      background: var(--sky);
+    }
+
+    .map-slot.is-empty { padding: 12px 8px; }
+
+    .map-slot span { white-space: nowrap; }
+
+    .map-kicker { font-size: 11px; letter-spacing: 0.04em; }
+
+    .map-frame {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: calc(100% + 72px);
+      margin-top: -36px;
+      border: 0;
+    }
+
+    .map-open {
+      position: absolute;
+      right: 6px;
+      bottom: 6px;
+      z-index: 2;
+      border-radius: 999px;
+      padding: 3px 8px;
+      background: rgba(92, 69, 104, 0.72);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 800;
+      text-decoration: none;
+    }
+
+    .map-open:hover { color: var(--accent); }
+
+    .stop-main {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+      padding: 2px 4px 0 0;
+    }
+
+    .place-head {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .place-head .place-input {
+      flex: 1;
+      min-width: 0;
+      font-size: 22px;
+      font-weight: 800;
+    }
+
+    .pin-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex: 0 0 auto;
+      width: 32px;
+      height: 32px;
+      padding: 0;
+      border: 0;
+      border-radius: 50%;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      line-height: 0;
+    }
+
+    .pin-btn svg {
+      display: block;
+      width: 18px;
+      height: 18px;
+    }
+
+    .pin-btn:hover,
+    .pin-btn.is-set,
+    .pin-btn[aria-expanded="true"] { color: var(--accent); }
+
+    .pin-dialog {
+      width: min(720px, calc(100vw - 24px));
+      max-height: calc(100vh - 24px);
+      margin: auto;
+      padding: 12px;
+      border: 0;
+      border-radius: 16px;
+      background: #fff7fb;
+      color: var(--text);
+      box-shadow: 0 18px 42px rgba(148, 104, 156, 0.28);
+    }
+
+    .pin-dialog::backdrop {
+      background: rgba(168, 126, 196, 0.28);
+    }
+
+    .pin-dialog-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .pin-dialog h3 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 800;
+    }
+
+    .pin-dialog-close {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      padding: 0;
+      border: 0;
+      border-radius: 50%;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      line-height: 0;
+    }
+
+    .pin-dialog-close svg { width: 14px; height: 14px; }
+    .pin-dialog-close:hover { color: var(--accent); }
+
+    .pin-dialog-search {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 10px 0;
+    }
+
+    .pin-suggest-wrap {
+      position: relative;
+      z-index: 2;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .pin-dialog-search input {
+      width: 100%;
+      border: 1px solid var(--border);
+      background: #fff;
+      padding: 8px 10px;
+      font-size: 16px;
+      font-weight: 650;
+    }
+
+    .pin-suggest {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: calc(100% + 4px);
+      z-index: 1000;
+      display: grid;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: #fff;
+      box-shadow: 0 10px 24px rgba(148, 104, 156, 0.2);
+    }
+
+    .pin-suggest[hidden] { display: none; }
+
+    .pin-suggest button {
+      border: 0;
+      border-bottom: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      padding: 8px 10px;
+      font: inherit;
+      font-size: 14px;
+      font-weight: 700;
+      text-align: left;
+      cursor: pointer;
+    }
+
+    .pin-suggest button:last-child { border-bottom: 0; }
+    .pin-suggest button:hover { background: var(--accent-soft); }
+
+    .pin-dialog-search button {
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 8px 12px;
+      background: #fff;
+      color: var(--muted);
+      font: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .pin-dialog-map {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      height: min(460px, 62vh);
+      border-radius: 12px;
+      overflow: hidden;
+      background: var(--sky);
+    }
+
+    .google-map-frame {
+      display: block;
+      width: 100%;
+      height: 100%;
+      border: 0;
+    }
+
+    .pin-dialog-map.is-pin .google-map-frame { pointer-events: none; }
+
+    .pin-mode {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      margin: 0 0 8px;
+    }
+
+    .pin-mode button {
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      background: #fff;
+      color: var(--muted);
+      padding: 6px 10px;
+      font: inherit;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .pin-mode button[aria-pressed="true"] {
+      border-color: var(--frame);
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .pin-dialog-map.is-place .pin-map-hit,
+    .pin-dialog-map.is-place .pin-map-zoom,
+    .pin-dialog-map.is-place .pin-choice { display: none; }
+
+    .pin-map-hit {
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      touch-action: none;
+      cursor: pointer;
+    }
+
+    .pin-map-hit.is-panning { cursor: grabbing; }
+
+    .pin-map-zoom {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      z-index: 3;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .pin-map-zoom button {
+      width: 32px;
+      height: 32px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: #fff;
+      color: var(--text);
+      font: inherit;
+      font-size: 18px;
+      font-weight: 700;
+      line-height: 1;
+      cursor: pointer;
+    }
+
+    .pin-choice {
+      position: absolute;
+      z-index: 4;
+      width: 28px;
+      height: 36px;
+      transform: translate(-50%, -100%);
+      pointer-events: none;
+      filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.35));
+    }
+
+    .pin-drop {
+      width: 18px;
+      height: 18px;
+      border: 3px solid #fff;
+      border-radius: 50%;
+      background: var(--frame);
+      box-shadow: 0 2px 6px rgba(92, 69, 104, 0.35);
+    }
+
+    .pin-dialog-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .pin-dialog-actions button {
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 6px 12px;
+      background: #fff;
+      color: var(--muted);
+      font: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .pin-dialog-actions .pin-dialog-save {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .confirm-dialog {
+      width: min(320px, calc(100vw - 32px));
+      margin: auto;
+      padding: 16px;
+      border: 0;
+      border-radius: 16px;
+      background: #fff7fb;
+      color: var(--text);
+      box-shadow: 0 18px 42px rgba(148, 104, 156, 0.28);
+    }
+
+    .confirm-dialog::backdrop { background: rgba(168, 126, 196, 0.28); }
+
+    .confirm-dialog h3 {
+      margin: 0 0 8px;
+      font-size: 16px;
+      font-weight: 800;
+    }
+
+    .confirm-dialog p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .confirm-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 14px;
+    }
+
+    .confirm-actions button {
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 6px 12px;
+      background: #fff;
+      color: var(--muted);
+      font: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .confirm-actions .confirm-ok {
+      border-color: var(--danger);
+      background: rgba(224, 138, 160, 0.2);
+      color: var(--danger);
+    }
+
+    .stop-tools {
+      position: absolute;
+      top: -15px;
+      right: 14px;
+      z-index: 1;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .stop-tools .stop-alt,
+    .stop-tools .stop-nav,
+    .stop-tools .stop-cancel,
+    .stop-tools .stop-drag,
+    .stop-tools .stop-remove,
+    .stop-tools .move-day {
+      position: static;
+      top: auto;
+      right: auto;
+    }
+
+    .move-day {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 30px;
+      height: 30px;
+      margin: 0;
+      border: 1px solid var(--border);
+      border-radius: 50%;
+      background: #fff4f8;
+      color: var(--muted);
+      font: inherit;
+      font-size: 16px;
+      font-weight: 700;
+      line-height: 1;
+      padding: 0;
+      cursor: pointer;
+    }
+
+    .move-day:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .move-dialog {
+      width: min(360px, calc(100vw - 32px));
+      margin: auto;
+      padding: 16px;
+      border: 0;
+      border-radius: 16px;
+      background: #fff7fb;
+      color: var(--text);
+      box-shadow: 0 18px 42px rgba(148, 104, 156, 0.28);
+    }
+
+    .move-dialog::backdrop { background: rgba(168, 126, 196, 0.28); }
+
+    .move-dialog h3 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 800;
+    }
+
+    .move-dialog p {
+      margin: 6px 0 0;
+      color: var(--muted);
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .move-days {
+      display: grid;
+      gap: 8px;
+      margin-top: 14px;
+    }
+
+    .move-days button {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: #fff;
+      color: var(--text);
+      padding: 10px 12px;
+      font: inherit;
+      font-size: 15px;
+      font-weight: 800;
+      text-align: left;
+      cursor: pointer;
+    }
+
+    .move-days button small {
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .move-days button:hover {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .move-dialog .confirm-actions { margin-top: 14px; }
+
+    .time-row {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+    }
+
+    .time-input,
+    .time-sum {
+      width: auto;
+      font-size: 20px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .time-input::placeholder { font-weight: 400; }
+
+    .time-sum {
+      color: var(--accent);
+      padding: 2px 4px;
+    }
+
+    .stay-row {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      color: var(--text);
+      font-size: 18px;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+
+    .stay-row input {
+      width: 4.8em;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+    }
+
+    input,
+    textarea {
+      width: 100%;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--text);
+      font: inherit;
+      padding: 2px 4px;
+    }
+
+    textarea {
+      flex: 1;
+      min-height: 72px;
+      resize: none;
+      font-size: 16px;
+      font-weight: 700;
+      line-height: 1.45;
+    }
+
+    .stop-nav {
+      text-decoration: none;
+      cursor: pointer;
+      font-size: 15px;
+      font-weight: 700;
+      line-height: 1;
+    }
+
+    .stop-nav .nav-mark {
+      display: block;
+      transform: rotate(-90deg);
+    }
+
+    .stop-nav:visited { color: var(--text); }
+
+    .stop-nav.is-off {
+      pointer-events: none;
+      opacity: 0.35;
+      cursor: default;
+    }
+
+    input[aria-invalid="true"] {
+      border-color: var(--danger);
+      background: rgba(224, 138, 160, 0.18);
+    }
+
+    input:focus,
+    textarea:focus {
+      outline: none;
+      border-color: var(--accent);
+      background: rgba(212, 194, 245, 0.34);
+    }
+
+    .time-row .time-input,
+    .time-row .time-sum {
+      flex: 0 0 auto;
+    }
+
+    .time-row .time-sum { width: 4.2em; }
+    .time-row .time-input { width: 5.04em; }
+
+    .leg {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0;
+      padding: 2px 0 0;
+      color: var(--muted);
+      font-weight: 800;
+      line-height: 1;
+    }
+
+    .leg > span { line-height: 0.7; }
+
+    .leg-pill {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      background: var(--bg);
+      padding: 4px 12px;
+    }
+
+    .leg-pill input[type="text"] {
+      width: 7em;
+      text-align: center;
+      font-weight: 700;
+    }
+
+    .leg-pill input.time-input { width: 5.52em; font-size: 16px; }
+
+    .leg-line {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      width: 100%;
+    }
+
+    .leg-pill { grid-column: 2; }
+
+    .leg-actions {
+      grid-column: 3;
+      justify-self: start;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-left: 10px;
+    }
+
+    .leg-insert,
+    .leg-transfer,
+    .leg-ride-remove {
+      cursor: pointer;
+    }
+
+    .leg-insert,
+    .leg-transfer {
+      width: 32px;
+      height: 32px;
+    }
+
+    .leg-insert { background: #fff4f8; }
+
+    .leg-transfer {
+      border-radius: 10px;
+      background: var(--sky);
+      color: #3f6488;
+    }
+
+    .leg-transfer:hover {
+      border-color: #7eadd4;
+      background: #d7ecfb;
+      color: #2c5274;
+    }
+
+    .leg-ride-remove {
+      width: 22px;
+      height: 22px;
+      background: #fff;
+    }
+
+    .leg-ride-remove svg { width: 12px; height: 12px; }
+
+    .add-stop {
+      position: absolute;
+      left: 50%;
+      bottom: 0;
+      width: 36px;
+      height: 36px;
+      transform: translate(-50%, 50%);
+      font-size: 24px;
+      cursor: pointer;
+      z-index: 1;
+    }
+
+    @media (max-width: 980px) {
+      .page { max-width: 760px; }
+      .planner { display: flex; gap: 8px; }
+      .day-stage {
+        display: block;
+        flex: 1;
+        min-width: 0;
+        padding: 4px 0 22px;
+      }
+      .day-map-wrap,
+      .day-card,
+      #day-prev,
+      #day-next { grid-column: auto; grid-row: auto; }
+      .day-map-wrap {
+        position: relative;
+        top: auto;
+        height: 240px;
+        min-height: 0;
+        margin-bottom: 12px;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .planner { gap: 8px; }
+      .nav-btn { width: 36px; height: 36px; }
+      .day-head {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        row-gap: 4px;
+      }
+      .day-name { display: contents; }
+      .day-head h2 {
+        grid-column: 1;
+        grid-row: 1;
+        font-size: 22px;
+        white-space: nowrap;
+      }
+      .day-date { grid-column: 1 / -1; grid-row: 2; }
+      .day-tools { grid-column: 2; grid-row: 1; flex-wrap: wrap; justify-content: flex-end; }
+      .add-day-btn { padding: 8px; font-size: 12px; }
+      .stop-group { margin-left: 12px; }
+      .stop-backup { margin-left: 12px; }
+      .stop-grid {
+        grid-template-columns: 1fr;
+        gap: 10px;
+        padding: 16px 12px 12px;
+      }
+      .map-slot { min-height: 150px; }
+      .place-input { font-size: 18px; }
+      .time-row { gap: 8px; flex-wrap: nowrap; }
+      .time-input,
+      .time-sum,
+      .stay-row { font-size: 16px; }
+      .stop-main { padding-right: 4px; }
+    }
+  </style>
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+</head>
+<body>
+  <div class="page">
+    <header class="page-header">
+      <a class="back-btn" href="./index.html">↩ 返回</a>
+      <h1 class="page-title-wrap"><input id="trip-title" class="page-title" type="text" maxlength="40" autocomplete="off" aria-label="行程名稱" placeholder="旅行行程"></h1>
+      <button type="button" class="add-day-btn" id="add-day-btn">新增一天</button>
+    </header>
+    <div class="planner">
+      <button type="button" class="nav-btn" id="day-prev" aria-label="看前一天"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6.5 9 12l5.5 5.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg></button>
+      <div class="day-stage" id="day-stage"></div>
+      <button type="button" class="nav-btn" id="day-next" aria-label="看後一天"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6.5 15 12l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg></button>
+    </div>
+  </div>
+  <dialog class="pin-dialog" id="pin-dialog" aria-labelledby="pin-dialog-title">
+    <form id="pin-dialog-form">
+      <div class="pin-dialog-head">
+        <h3 id="pin-dialog-title">地圖位置</h3>
+        <button type="button" class="pin-dialog-close" id="pin-dialog-close" aria-label="關閉"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"></path></svg></button>
+      </div>
+      <div class="pin-dialog-search">
+        <div class="pin-suggest-wrap">
+          <input id="pin-dialog-input" type="text" placeholder="搜尋地點" autocomplete="off" aria-label="搜尋地點" aria-autocomplete="list" aria-controls="pin-suggest">
+          <div class="pin-suggest" id="pin-suggest" hidden></div>
+        </div>
+        <button type="button" id="pin-dialog-clear">清除</button>
+      </div>
+      <div class="pin-mode" role="group" aria-label="地圖模式">
+        <button type="button" data-pin-mode="place" aria-pressed="true">地標</button>
+        <button type="button" data-pin-mode="pin" aria-pressed="false">圖釘</button>
+      </div>
+      <div class="pin-dialog-map is-place" id="pin-dialog-map"></div>
+      <div class="pin-dialog-actions">
+        <button type="button" class="pin-dialog-save" id="pin-dialog-save">完成</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog class="confirm-dialog" id="confirm-dialog" aria-labelledby="confirm-dialog-title">
+    <form id="confirm-form">
+      <h3 id="confirm-dialog-title">刪除行程</h3>
+      <p id="confirm-text">確定刪除這個站點？</p>
+      <div class="confirm-actions">
+        <button type="button" id="confirm-cancel">取消</button>
+        <button type="button" class="confirm-ok" id="confirm-ok">刪除</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog class="move-dialog" id="move-dialog" aria-labelledby="move-dialog-title">
+    <form id="move-form">
+      <h3 id="move-dialog-title">移到哪一天？</h3>
+      <p id="move-text">選擇要移去的一天</p>
+      <div class="move-days" id="move-days"></div>
+      <div class="confirm-actions">
+        <button type="button" id="move-cancel">取消</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+  <script>
+    const STORAGE_KEY = "tra:itinerary:v1";
+    const stage = document.getElementById("day-stage");
+    const prevBtn = document.getElementById("day-prev");
+    const nextBtn = document.getElementById("day-next");
+    const addDayBtn = document.getElementById("add-day-btn");
+    const pinDialog = document.getElementById("pin-dialog");
+    const pinDialogInput = document.getElementById("pin-dialog-input");
+    const pinDialogMap = document.getElementById("pin-dialog-map");
+    const pinSuggest = document.getElementById("pin-suggest");
+    const confirmDialog = document.getElementById("confirm-dialog");
+    const confirmText = document.getElementById("confirm-text");
+    const moveDialog = document.getElementById("move-dialog");
+    const moveText = document.getElementById("move-text");
+    const moveDays = document.getElementById("move-days");
+    let pinTimer = 0;
+    let pinSearchToken = 0;
+    let pinPick = Promise.resolve();
+    let pinMap = null;
+    let pinMarker = null;
+    let pinPoint = null;
+    let pinView = null;
+    let pinResolved = null;
+    let pinReady = false;
+    let pinPublish = false;
+    let pinDrag = null;
+    let pinLocate = Promise.resolve();
+    let pinFrameTimer = 0;
+    let pinZoomFrom = 0;
+    let pinMode = "place";
+    let frameToken = 0;
+    let viewDay = 0;
+    let pinTarget = null;
+    let pendingDelete = null;
+    let moveTarget = null;
+    let stopDrag = null;
+    let dayMap = null;
+    let dayMapToken = 0;
+    const geocodeCache = new Map();
+    let geocodeQueue = Promise.resolve();
+
+    function asText(value) {
+      return String(value ?? "");
+    }
+
+    function seed() {
+      return {
+        days: [
+          {
+            stops: [
+              { place: "東大寺", mapQuery: "34.688986,135.839816", time: "14:00", stay: "01:30", note: "備註文字" },
+              { place: "清水寺", mapQuery: "34.994856,135.785046", time: "16:30", stay: "01:30", note: "備註文字" }
+            ],
+            legs: [{ mode: "交通方式", duration: "01:00" }]
+          },
+          { stops: [], legs: [] }
+        ]
+      };
+    }
+
+    function readStop(stop, withBackup) {
+      const item = {
+        mapQuery: String(stop?.mapQuery || ""),
+        place: String(stop?.place || ""),
+        time: commitTime(maskTime(stop?.time, true), true) || "",
+        stay: commitTime(maskTime(stop?.stay, false), false) || "",
+        note: String(stop?.note || "")
+      };
+      if (withBackup) item.cancelled = stop?.cancelled === true;
+      if (withBackup && stop?.backup && typeof stop.backup === "object") {
+        item.backup = { ...readStop(stop.backup, false), open: stop.backup.open !== false };
+      }
+      return item;
+    }
+
+    const WEEKDAYS = ["日", "一", "二", "三", "四", "五", "六"];
+
+    function maskDate(raw) {
+      const digits = String(raw ?? "").replace(/\D/g, "").slice(0, 8);
+      let out = digits.slice(0, 4);
+      if (digits.length > 4) out += `/${digits.slice(4, 6)}`;
+      if (digits.length > 6) out += `/${digits.slice(6, 8)}`;
+      return out;
+    }
+
+    function commitDate(value) {
+      if (!value) return "";
+      const match = /^(\d{4})\/(\d{2})\/(\d{2})$/.exec(value);
+      if (!match) return null;
+      const year = Number(match[1]);
+      const month = Number(match[2]);
+      const day = Number(match[3]);
+      if (year < 1900 || year > 2100) return null;
+      const date = new Date(year, month - 1, day);
+      if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) return null;
+      return `${match[1]}/${match[2]}/${match[3]}`;
+    }
+
+    function weekdayLabel(value) {
+      const committed = commitDate(value);
+      if (!committed) return "";
+      const [year, month, day] = committed.split("/").map(Number);
+      return WEEKDAYS[new Date(year, month - 1, day).getDay()];
+    }
+
+    function shiftDate(value, days) {
+      const committed = commitDate(value);
+      if (!committed) return "";
+      const [year, month, day] = committed.split("/").map(Number);
+      const date = new Date(year, month - 1, day);
+      date.setDate(date.getDate() + days);
+      return `${date.getFullYear()}/${String(date.getMonth() + 1).padStart(2, "0")}/${String(date.getDate()).padStart(2, "0")}`;
+    }
+
+    function blankDay(afterDate) {
+      return { date: shiftDate(afterDate, 1), stops: [], legs: [] };
+    }
+
+    function fillFollowingDates(fromIndex) {
+      const start = state.days[fromIndex]?.date;
+      if (!commitDate(start)) return false;
+      let changed = false;
+      for (let index = fromIndex + 1; index < state.days.length; index += 1) {
+        const next = shiftDate(start, index - fromIndex);
+        if (state.days[index].date === next) continue;
+        state.days[index].date = next;
+        changed = true;
+      }
+      return changed;
+    }
+
+    function readTitle(value) {
+      const title = String(value ?? "").trim();
+      return title || "旅行行程";
+    }
+
+    function normalize(data) {
+      const source = Array.isArray(data?.days) ? data.days : [];
+      const days = source.map((day) => {
+        const stops = (Array.isArray(day?.stops) ? day.stops : []).map((stop) => readStop(stop, true));
+        const legs = [];
+        for (let index = 0; index < stops.length - 1; index += 1) {
+          const leg = Array.isArray(day?.legs) ? day.legs[index] : null;
+          const ridesSource = Array.isArray(leg?.rides) ? leg.rides : [leg];
+          const rides = ridesSource.map((ride) => ({
+            mode: String(ride?.mode || ""),
+            duration: commitTime(maskTime(ride?.duration, false), false) || ""
+          }));
+          legs.push({ rides: rides.length ? rides : [{ mode: "", duration: "" }] });
+        }
+        return { date: commitDate(maskDate(day?.date)) || "", stops, legs };
+      });
+      return {
+        title: readTitle(data?.title),
+        days: days.length ? days : [blankDay("")]
+      };
+    }
+
+    function loadState() {
+      try {
+        const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) || "");
+        if (parsed?.days?.length) return normalize(parsed);
+      } catch (_) {}
+      return normalize(seed());
+    }
+
+    let state = loadState();
+    state.days.forEach(applyArrivalTimes);
+
+    function save() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (_) {}
+    }
+
+    function escapeHtml(value) {
+      return String(value ?? "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;");
+    }
+
+    const ICON_PLUS = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5.5v13M5.5 12h13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"></path></svg>`;
+    const ICON_TRANSFER = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 8.5h8.5M3.5 15.5h8.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path><path d="M16.2 12h5.2M18.8 9.4v5.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path></svg>`;
+    const ICON_X = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"></path></svg>`;
+    const ICON_GRIP = "⇅";
+    const ICON_CANCEL = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.2" fill="none" stroke="currentColor" stroke-width="1.8"></circle><path d="M7.2 16.8 16.8 7.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path></svg>`;
+    const ICON_ALT = `<span aria-hidden="true">🅱️</span>`;
+    const ICON_PIN = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21.5s6.2-6.3 6.2-10.4a6.2 6.2 0 1 0-12.4 0c0 4.1 6.2 10.4 6.2 10.4z" fill="none" stroke="currentColor" stroke-width="1.8"></path><circle cx="12" cy="11" r="2.1" fill="currentColor"></circle></svg>`;
+    const ICON_NAV = `<span class="nav-mark" aria-hidden="true">➤</span>`;
+
+    function mapTarget(stop) {
+      return String(stop?.mapQuery || "").trim() || String(stop?.place || "").trim();
+    }
+
+    function googlePlace(record) {
+      return String(record?.place || "").trim() || String(record?.mapQuery || "").trim();
+    }
+
+    function mapEmbed(place) {
+      return `https://maps.google.com/maps?q=${encodeURIComponent(place)}&hl=zh-TW&z=16&output=embed`;
+    }
+
+    function mapHref(place) {
+      return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place)}`;
+    }
+
+    function mapNavHref(place) {
+      return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(place)}&dir_action=navigate`;
+    }
+
+    function navLinkHtml(record) {
+      const target = googlePlace(record);
+      const label = String(record?.place || "").trim() || target;
+      if (!target) {
+        return `<a class="stop-nav is-off" title="請先輸入地點" aria-label="導航至" aria-disabled="true" tabindex="-1">${ICON_NAV}</a>`;
+      }
+      return `<a class="stop-nav" href="${escapeHtml(mapNavHref(target))}" target="_blank" rel="noopener noreferrer" title="導航至${escapeHtml(label)}" aria-label="導航至${escapeHtml(label)}">${ICON_NAV}</a>`;
+    }
+
+    function syncNavLink(link, place, label) {
+      if (!link) return;
+      const ready = Boolean(place);
+      const name = label || place || "";
+      link.classList.toggle("is-off", !ready);
+      if (ready) {
+        link.href = mapNavHref(place);
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.tabIndex = 0;
+        link.title = "以 Google 地圖導航至此地";
+        link.setAttribute("aria-label", `導航至${name}`);
+        link.removeAttribute("aria-disabled");
+      } else {
+        link.removeAttribute("href");
+        link.removeAttribute("target");
+        link.removeAttribute("rel");
+        link.tabIndex = -1;
+        link.title = "請先輸入地點";
+        link.setAttribute("aria-label", "導航至");
+        link.setAttribute("aria-disabled", "true");
+      }
+    }
+
+    function syncStopPlace(root, record, immediate) {
+      const target = googlePlace(record);
+      const label = String(record?.place || "").trim() || target;
+      syncMapSlot(root?.querySelector(".map-slot"), target, immediate);
+      syncNavLink(root?.querySelector(".stop-nav"), target, label);
+    }
+
+    function toMinutes(value, clock) {
+      const committed = commitTime(String(value || "").trim(), clock);
+      if (!committed) return null;
+      const [hours, minutes] = committed.split(":").map(Number);
+      return hours * 60 + minutes;
+    }
+
+    function maskTime(raw, clock) {
+      const cleaned = String(raw ?? "").replace(/[^\d:]/g, "");
+      const colonAt = cleaned.indexOf(":");
+      const maxHour = clock ? 23 : 99;
+      let hours = "";
+      let minutes = "";
+      let colon = colonAt >= 0;
+      if (colon) {
+        hours = cleaned.slice(0, colonAt).replace(/\D/g, "");
+        minutes = cleaned.slice(colonAt + 1).replace(/\D/g, "");
+      } else {
+        const digits = cleaned.replace(/\D/g, "").slice(0, 4);
+        hours = digits.slice(0, 2);
+        minutes = digits.slice(2);
+        if (minutes) colon = true;
+      }
+      if (hours.length === 1 && Number(hours) > Math.floor(maxHour / 10)) {
+        hours = `0${hours}`;
+        colon = true;
+      }
+      hours = hours.slice(0, 2);
+      if (hours.length === 2 && Number(hours) > maxHour) hours = hours.slice(0, 1);
+      if (!colon && hours.length === 2) colon = true;
+      if (!colon) return hours;
+      minutes = minutes.slice(0, 2);
+      if (minutes.length && Number(minutes[0]) > 5) minutes = "";
+      else if (minutes.length === 2 && Number(minutes) > 59) minutes = minutes.slice(0, 1);
+      return `${hours}:${minutes}`;
+    }
+
+    function commitTime(value, clock) {
+      if (!value) return "";
+      const match = /^(\d{1,2}):(\d{2})$/.exec(value);
+      if (!match) return null;
+      const hours = Number(match[1]);
+      const minutes = Number(match[2]);
+      if (minutes > 59 || hours > (clock ? 23 : 99)) return null;
+      return `${String(hours).padStart(2, "0")}:${match[2]}`;
+    }
+
+    function timeRecord(field) {
+      const day = state.days[Number(field.dataset.day)];
+      if (!day) return null;
+      if (field.dataset.kind === "stop") return day.stops[Number(field.dataset.stop)] || null;
+      if (field.dataset.kind === "backup") return day.stops[Number(field.dataset.stop)]?.backup || null;
+      if (field.dataset.kind === "leg") {
+        const leg = day.legs[Number(field.dataset.leg)];
+        return leg?.rides?.[Number(field.dataset.ride)] || null;
+      }
+      return null;
+    }
+
+    function writeTime(field, value) {
+      const record = timeRecord(field);
+      const key = field.dataset.field;
+      if (!record || !(key in record) || record[key] === value) return false;
+      record[key] = value;
+      if (field.dataset.kind === "backup") return true;
+      const day = state.days[Number(field.dataset.day)];
+      refreshTimes(day, Number(field.dataset.day));
+      return true;
+    }
+
+    function fromClock(total) {
+      const day = 24 * 60;
+      const minutes = ((total % day) + day) % day;
+      return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+    }
+
+    function fromDuration(total) {
+      return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
+    }
+
+    function legMinutes(leg, strict) {
+      const rides = leg?.rides;
+      if (!rides?.length) return toMinutes(leg?.duration, false);
+      let total = 0;
+      let counted = false;
+      for (const ride of rides) {
+        const minutes = toMinutes(ride.duration, false);
+        if (minutes == null) {
+          if (strict) return null;
+          continue;
+        }
+        total += minutes;
+        counted = true;
+      }
+      return counted ? total : null;
+    }
+
+    function firstCancelledIndex(day) {
+      const index = day?.stops?.findIndex((stop) => stop.cancelled) ?? -1;
+      return index < 0 ? (day?.stops?.length || 0) : index;
+    }
+
+    function applyArrivalTimes(day) {
+      if (!day?.stops?.length) return;
+      const lastActive = firstCancelledIndex(day);
+      if (!lastActive) return;
+      let cursor = toMinutes(day.stops[0].time, true);
+      for (let index = 1; index < lastActive; index += 1) {
+        const stay = toMinutes(day.stops[index - 1].stay, false);
+        const ride = legMinutes(day.legs[index - 1], true);
+        if (cursor == null || stay == null || ride == null) {
+          day.stops[index].time = "";
+          cursor = null;
+          continue;
+        }
+        cursor += stay + ride;
+        day.stops[index].time = fromClock(cursor);
+      }
+    }
+
+    function dayTotal(day) {
+      let total = 0;
+      let counted = false;
+      const lastActive = firstCancelledIndex(day);
+      day.stops.forEach((stop, index) => {
+        if (index >= lastActive) return;
+        const stay = toMinutes(stop.stay, false);
+        if (stay != null) {
+          total += stay;
+          counted = true;
+        }
+        if (index >= lastActive - 1) return;
+        const ride = legMinutes(day.legs[index], false);
+        if (ride != null) {
+          total += ride;
+          counted = true;
+        }
+      });
+      return counted ? fromDuration(total) : "";
+    }
+
+    const mapSlotTimers = new WeakMap();
+
+    function syncMapSlot(slot, place, immediate) {
+      if (!slot) return;
+      clearTimeout(mapSlotTimers.get(slot));
+      const paint = () => {
+        mapSlotTimers.delete(slot);
+        if (!slot.isConnected) return;
+        if (!place) {
+          if (slot.classList.contains("is-empty")) return;
+          const box = document.createElement("div");
+          box.className = "map-slot is-empty";
+          box.title = "輸入地點後顯示地圖縮圖";
+          box.innerHTML = `<span class="map-kicker">Google 地圖</span><span>地圖縮圖</span>`;
+          slot.replaceWith(box);
+          return;
+        }
+        let frame = slot.querySelector(".map-frame");
+        if (!frame) {
+          const box = document.createElement("div");
+          box.className = "map-slot";
+          box.innerHTML = `<iframe class="map-frame" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe><a class="map-open" target="_blank" rel="noopener noreferrer">開啟地圖</a>`;
+          slot.replaceWith(box);
+          slot = box;
+          frame = box.querySelector(".map-frame");
+        }
+        const src = mapEmbed(place);
+        if (frame.getAttribute("src") !== src) {
+          frame.src = src;
+          frame.title = `${place}地圖縮圖`;
+        }
+        const link = slot.querySelector(".map-open");
+        if (link) {
+          link.href = mapHref(place);
+          link.setAttribute("aria-label", `在 Google 地圖開啟${place}`);
+        }
+      };
+      if (!place || immediate) paint();
+      else mapSlotTimers.set(slot, setTimeout(paint, 450));
+    }
+
+    function refreshTimes(day, dayIndex) {
+      applyArrivalTimes(day);
+      day.stops.forEach((stop, index) => {
+        if (index === 0) return;
+        const arrival = stage.querySelector(`[data-arrival="${dayIndex}-${index}"]`);
+        if (arrival) arrival.textContent = stop.time || "—";
+      });
+      const total = stage.querySelector(`[data-total="${dayIndex}"]`);
+      const text = dayTotal(day);
+      if (!total) return;
+      total.hidden = !text;
+      const strong = total.querySelector("b");
+      if (strong) strong.textContent = text;
+    }
+
+    function stopFields(dayIndex, stopIndex, record, kind) {
+      const backup = kind === "backup";
+      const who = backup ? "備案" : "";
+      const target = googlePlace(record);
+      const label = String(record.place || "").trim() || target;
+      const map = target
+        ? `<div class="map-slot"><iframe class="map-frame" title="${escapeHtml(label)}地圖縮圖" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="${mapEmbed(target)}"></iframe><a class="map-open" href="${mapHref(target)}" target="_blank" rel="noopener noreferrer" aria-label="在 Google 地圖開啟${escapeHtml(label)}">開啟地圖</a></div>`
+        : `<div class="map-slot is-empty" title="輸入地點或地圖位置後顯示縮圖"><span class="map-kicker">Google 地圖</span><span>地圖縮圖</span></div>`;
+      const time = !backup && stopIndex > 0 && !record.cancelled
+        ? `<div class="time-sum" data-arrival="${dayIndex}-${stopIndex}" title="依上一站時間、停留與交通加總" aria-label="第 ${stopIndex + 1} 站時間">${escapeHtml(record.time || "—")}</div>`
+        : `<input class="time-input" type="text" inputmode="numeric" autocomplete="off" maxlength="5" data-time="clock" data-kind="${kind}" data-day="${dayIndex}" data-stop="${stopIndex}" data-field="time" value="${escapeHtml(record.time)}" placeholder="HH:MM" title="24 小時制，例如 14:00" aria-label="第 ${stopIndex + 1} 站${who}時間">`;
+      const pinSet = Boolean(String(record.mapQuery || "").trim());
+      return `
+        ${map}
+        <div class="stop-main">
+          <div class="place-head">
+            <button type="button" class="pin-btn${pinSet ? " is-set" : ""}" data-action="open-pin" data-kind="${kind}" data-day="${dayIndex}" data-stop="${stopIndex}" aria-label="設定${who}地圖位置" aria-expanded="false" aria-haspopup="dialog">${ICON_PIN}</button>
+            <input class="place-input" type="text" data-kind="${kind}" data-day="${dayIndex}" data-stop="${stopIndex}" data-field="place" value="${escapeHtml(record.place)}" placeholder="地點" aria-label="第 ${stopIndex + 1} 站${who}地點">
+          </div>
+          <div class="time-row">
+            ${time}
+            <label class="stay-row">停留
+              <input class="time-input" type="text" inputmode="numeric" autocomplete="off" maxlength="5" data-time="duration" data-kind="${kind}" data-day="${dayIndex}" data-stop="${stopIndex}" data-field="stay" value="${escapeHtml(record.stay)}" placeholder="HH:MM" title="時:分，例如 01:30" aria-label="第 ${stopIndex + 1} 站${who}停留時間">
+            </label>
+          </div>
+          <textarea data-kind="${kind}" data-day="${dayIndex}" data-stop="${stopIndex}" data-field="note" placeholder="備註文字" aria-label="第 ${stopIndex + 1} 站${who}備註">${escapeHtml(record.note)}</textarea>
+        </div>`;
+    }
+
+    function stopHtml(dayIndex, stop, stopIndex) {
+      const open = Boolean(stop.backup?.open);
+      const backup = open
+        ? `<article class="stop stop-backup">
+            <span class="backup-tag">備案<span aria-hidden="true">🅱️</span></span>
+            <button type="button" class="stop-remove" data-action="delete-backup" data-day="${dayIndex}" data-stop="${stopIndex}" aria-label="刪除第 ${stopIndex + 1} 站備案">${ICON_X}</button>
+            <div class="stop-grid">${stopFields(dayIndex, stopIndex, stop.backup, "backup")}</div>
+          </article>`
+        : "";
+      const cancelled = stop.cancelled === true;
+      return `
+        <div class="stop-group">
+          <article class="stop${cancelled ? " is-cancelled" : ""}">
+            ${cancelled ? "" : `<span class="stop-badge">${stopIndex + 1}</span>`}
+            <div class="stop-tools">
+              ${navLinkHtml(stop)}
+              <button type="button" class="stop-alt${open ? " is-on" : ""}" data-action="toggle-backup" data-day="${dayIndex}" data-stop="${stopIndex}" title="備案" aria-expanded="${open ? "true" : "false"}" aria-label="第 ${stopIndex + 1} 站備案">${ICON_ALT}</button>
+              <button type="button" class="move-day" data-action="move-stop" data-day="${dayIndex}" data-stop="${stopIndex}" title="移到其他天" aria-label="移到其他天">⇄</button>
+              <button type="button" class="stop-drag" data-action="reorder-stop" data-day="${dayIndex}" data-stop="${stopIndex}" title="上下拖動調整順序" aria-label="拖動調整第 ${stopIndex + 1} 站順序">${ICON_GRIP}</button>
+              <button type="button" class="stop-cancel${cancelled ? " is-on" : ""}" data-action="cancel-stop" data-day="${dayIndex}" data-stop="${stopIndex}" title="${cancelled ? "恢復行程" : "取消行程"}" aria-pressed="${cancelled ? "true" : "false"}" aria-label="${cancelled ? "恢復行程" : "取消行程"}">${ICON_CANCEL}</button>
+              <button type="button" class="stop-remove" data-action="delete-stop" data-day="${dayIndex}" data-stop="${stopIndex}" aria-label="刪除第 ${stopIndex + 1} 站">${ICON_X}</button>
+            </div>
+            <div class="stop-grid">${stopFields(dayIndex, stopIndex, stop, "stop")}</div>
+          </article>
+          ${backup}
+        </div>`;
+    }
+
+    function legHtml(dayIndex, leg, legIndex) {
+      const rides = leg.rides || [];
+      const rows = rides.map((ride, rideIndex) => {
+        const remove = rides.length > 1
+          ? `<button type="button" class="leg-ride-remove" data-action="delete-ride" data-day="${dayIndex}" data-leg="${legIndex}" data-ride="${rideIndex}" aria-label="刪除第 ${legIndex + 1} 段第 ${rideIndex + 1} 種交通">${ICON_X}</button>`
+          : "";
+        const insert = rideIndex === rides.length - 1
+          ? `<button type="button" class="leg-insert" data-action="insert-stop" data-day="${dayIndex}" data-at="${legIndex + 1}" aria-label="在第 ${legIndex + 1} 段交通後插入站點">${ICON_PLUS}</button>`
+          : "";
+        return `
+          ${rideIndex ? `<span aria-hidden="true">⋮</span>` : ""}
+          <div class="leg-line">
+            <div class="leg-pill">
+              <input type="text" data-kind="leg" data-day="${dayIndex}" data-leg="${legIndex}" data-ride="${rideIndex}" data-field="mode" value="${escapeHtml(ride.mode)}" placeholder="${rideIndex ? "新增" : "交通方式"}" aria-label="第 ${legIndex + 1} 段第 ${rideIndex + 1} 種交通方式">
+              <input class="time-input" type="text" inputmode="numeric" autocomplete="off" maxlength="5" data-time="duration" data-kind="leg" data-day="${dayIndex}" data-leg="${legIndex}" data-ride="${rideIndex}" data-field="duration" value="${escapeHtml(ride.duration)}" placeholder="HH:MM" title="時:分，例如 01:00" aria-label="第 ${legIndex + 1} 段第 ${rideIndex + 1} 種交通時間">
+            </div>
+            <div class="leg-actions">
+              ${remove}
+              <button type="button" class="leg-transfer" data-action="add-ride" data-day="${dayIndex}" data-leg="${legIndex}" data-ride="${rideIndex}" title="轉乘或其他簡短行程" aria-label="在第 ${legIndex + 1} 段加入轉乘或其他簡短行程">${ICON_TRANSFER}</button>
+              ${insert}
+            </div>
+          </div>`;
+      }).join("");
+      return `
+        <div class="leg">
+          <span aria-hidden="true">⋮</span>
+          ${rows}
+          <span aria-hidden="true">⋮</span>
+        </div>`;
+    }
+
+    function googlePointLabel(point) {
+      if (typeof point === "string") return point.trim();
+      if (point && Number.isFinite(point.lat) && Number.isFinite(point.lng)) return `${point.lat},${point.lng}`;
+      return "";
+    }
+
+    function googleMapSrc(points, zoom) {
+      const labels = points.map(googlePointLabel).filter(Boolean).map(encodeURIComponent);
+      if (!labels.length) return "https://maps.google.com/maps?hl=zh-TW&z=6&output=embed&q=25.0330,121.5654";
+      if (labels.length === 1) return `https://maps.google.com/maps?hl=zh-TW&z=${zoom || 16}&output=embed&q=${labels[0]}`;
+      return `https://maps.google.com/maps?hl=zh-TW&output=embed&saddr=${labels[0]}&daddr=${labels.slice(1).join("+to:")}`;
+    }
+
+    function mountGoogleMap(container, points, zoom) {
+      let frame = container.querySelector("iframe");
+      if (!frame) {
+        frame = document.createElement("iframe");
+        frame.className = "google-map-frame";
+        frame.title = "Google 地圖";
+        frame.loading = "eager";
+        frame.referrerPolicy = "no-referrer-when-downgrade";
+        frame.style.opacity = "1";
+        container.appendChild(frame);
+      }
+      const src = googleMapSrc(points, zoom);
+      frame.dataset.src = src;
+      if (frame.src !== src) frame.src = src;
+      return frame;
+    }
+
+    function geocodeQuery(query) {
+      const key = String(query || "").trim();
+      if (!key) return Promise.resolve(null);
+      const saved = parsePoint(key);
+      if (saved) return Promise.resolve(saved);
+      const cached = geocodeCache.get(key);
+      if (cached) return cached;
+      const job = geocodeQueue.then(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 280));
+        const list = await searchPlaces(key);
+        const lat = Number(list[0]?.lat);
+        const lng = Number(list[0]?.lon);
+        if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+        return { lat, lng };
+      }).then((point) => {
+        if (!point) geocodeCache.delete(key);
+        return point;
+      }).catch(() => {
+        geocodeCache.delete(key);
+        return null;
+      });
+      geocodeCache.set(key, job);
+      geocodeQueue = job.then(() => {}, () => {});
+      return job;
+    }
+
+    async function resolveDayPoints(day, token) {
+      const points = [];
+      const stops = day?.stops || [];
+      for (let index = 0; index < stops.length; index += 1) {
+        if (token !== dayMapToken) return null;
+        const stop = stops[index];
+        if (stop.cancelled) continue;
+        const point = parsePoint(stop.mapQuery);
+        if (!point) continue;
+        points.push({
+          number: index + 1,
+          place: String(stop.place || "").trim(),
+          stopIndex: index,
+          lat: point.lat,
+          lng: point.lng
+        });
+      }
+      return token === dayMapToken ? points : null;
+    }
+
+    function showRouteMarkers(points, dayIndex) {
+      if (!dayMap) return;
+      const hint = document.querySelector(".day-map-empty");
+      if (hint) hint.hidden = points.length > 0;
+      if (!points.length) return;
+      if (points.length > 1) {
+        dayMap.addSource("route", {
+          type: "geojson",
+          data: {
+            type: "Feature",
+            geometry: {
+              type: "LineString",
+              coordinates: points.map((point) => [point.lng, point.lat])
+            }
+          }
+        });
+        dayMap.addLayer({
+          id: "route",
+          type: "line",
+          source: "route",
+          paint: {
+            "line-color": "#c4538c",
+            "line-width": 3,
+            "line-opacity": 0.8
+          }
+        });
+      }
+      points.forEach((point) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "route-marker";
+        button.textContent = String(point.number);
+        const label = point.place ? `第 ${point.number} 站 ${point.place}` : `第 ${point.number} 站`;
+        button.title = label;
+        button.addEventListener("click", () => {
+          stage.querySelector(`[data-kind="stop"][data-day="${dayIndex}"][data-stop="${point.stopIndex}"][data-field="place"]`)
+            ?.closest(".stop")
+            ?.scrollIntoView({ behavior: "smooth", block: "center" });
+        });
+        new maplibregl.Marker({ element: button, anchor: "center" })
+          .setLngLat([point.lng, point.lat])
+          .addTo(dayMap);
+        button.title = label;
+        button.setAttribute("aria-label", label);
+      });
+      if (points.length > 1) {
+        const bounds = new maplibregl.LngLatBounds();
+        points.forEach((point) => bounds.extend([point.lng, point.lat]));
+        dayMap.fitBounds(bounds, { padding: 48, maxZoom: 15, duration: 0 });
+      } else {
+        dayMap.jumpTo({ center: [points[0].lng, points[0].lat], zoom: 14 });
+      }
+    }
+
+    function clearDayMap() {
+      dayMapToken += 1;
+      dayMap?.remove();
+      dayMap = null;
+    }
+
+    function paintDayMap(day, dayIndex) {
+      clearDayMap();
+      const container = document.getElementById("day-map");
+      if (!container || typeof maplibregl === "undefined") return;
+      const token = dayMapToken;
+      dayMap = new maplibregl.Map({
+        container,
+        style: "https://tiles.openfreemap.org/styles/liberty",
+        center: [135.5, 35.0],
+        zoom: 5,
+        attributionControl: true
+      });
+      dayMap.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
+      resolveDayPoints(day, token).then((points) => {
+        if (!points || token !== dayMapToken || !dayMap) return;
+        const draw = () => {
+          if (token !== dayMapToken || !dayMap) return;
+          showRouteMarkers(points, dayIndex);
+        };
+        if (dayMap.loaded()) draw();
+        else dayMap.once("load", draw);
+      });
+    }
+
+
+    function dayHtml(day, dayIndex) {
+      const splitAt = firstCancelledIndex(day);
+      const body = day.stops.length
+        ? day.stops.map((stop, stopIndex) => {
+            const next = day.stops[stopIndex + 1];
+            const leg = next && !stop.cancelled && !next.cancelled && stopIndex < day.legs.length
+              ? legHtml(dayIndex, day.legs[stopIndex], stopIndex)
+              : "";
+            const split = stopIndex === splitAt && splitAt > 0
+              ? `<div class="cancel-split" role="separator" aria-hidden="true"></div>`
+              : "";
+            return `${split}${stopHtml(dayIndex, stop, stopIndex)}${leg}`;
+          }).join("")
+        : `<div class="day-empty">尚無行程</div>`;
+      const total = dayTotal(day);
+      const deleteBtn = state.days.length > 1
+        ? `<button type="button" class="day-delete" data-action="delete-day" data-day="${dayIndex}">刪除此天</button>`
+        : "";
+      const weekday = weekdayLabel(day.date);
+      const marked = (day.stops || []).some((stop) => !stop.cancelled && parsePoint(stop.mapQuery));
+      return `
+        <div class="day-map-wrap">
+          <div class="day-map" id="day-map" role="region" aria-label="DAY-${dayIndex + 1} 地圖"></div>
+          <p class="day-map-empty"${marked ? " hidden" : ""}>設定地圖位置後，會標出 1、2、3…</p>
+        </div>
+        <section class="day-card" aria-label="DAY-${dayIndex + 1}">
+          <div class="day-head">
+            <div class="day-name">
+              <h2>DAY-${dayIndex + 1}</h2>
+              <label class="day-date">
+                <input type="text" inputmode="numeric" autocomplete="off" maxlength="10" data-date data-day="${dayIndex}" value="${escapeHtml(day.date)}" placeholder="YYYY/MM/DD" title="例如 2026/11/07" aria-label="DAY-${dayIndex + 1} 日期">
+                <span class="day-weekday">${weekday ? `(${weekday})` : ""}</span>
+              </label>
+            </div>
+            <div class="day-tools">
+              <span class="day-total" data-total="${dayIndex}" ${total ? "" : "hidden"}>合計 <b>${escapeHtml(total)}</b></span>
+              ${deleteBtn}
+            </div>
+          </div>
+          <div class="day-body">${body}</div>
+          <button type="button" class="add-stop" data-action="add-stop" data-day="${dayIndex}" aria-label="在 DAY-${dayIndex + 1} 新增站點">${ICON_PLUS}</button>
+        </section>`;
+    }
+
+    function render(focusSelector) {
+      if (pinDialog.open) pinDialog.close();
+      if (confirmDialog.open) confirmDialog.close();
+      if (moveDialog.open) moveDialog.close();
+      if (viewDay > state.days.length - 1) viewDay = Math.max(0, state.days.length - 1);
+      const day = state.days[viewDay];
+      applyArrivalTimes(day);
+      clearDayMap();
+      stage.innerHTML = dayHtml(day, viewDay);
+      paintDayMap(day, viewDay);
+      if (focusSelector) stage.querySelector(focusSelector)?.focus();
+      updateArrows();
+    }
+
+    function updateArrows() {
+      prevBtn.disabled = viewDay <= 0;
+      nextBtn.disabled = viewDay >= state.days.length - 1;
+    }
+
+    function showDay(index) {
+      viewDay = Math.max(0, Math.min(state.days.length - 1, index));
+      render();
+    }
+
+    function insertStop(dayIndex, index) {
+      const day = state.days[dayIndex];
+      if (!day) return;
+      const at = Math.max(0, Math.min(index, day.stops.length));
+      if (day.stops.length) day.legs.splice(at, 0, { rides: [{ mode: "", duration: "" }] });
+      day.stops.splice(at, 0, { place: "", mapQuery: "", time: "", stay: "", note: "" });
+      save();
+      render(`[data-kind="stop"][data-day="${dayIndex}"][data-stop="${at}"][data-field="place"]`);
+    }
+
+    function addStop(dayIndex) {
+      const day = state.days[dayIndex];
+      if (!day) return;
+      insertStop(dayIndex, firstCancelledIndex(day));
+    }
+
+    function deleteStop(dayIndex, stopIndex) {
+      const day = state.days[dayIndex];
+      if (!day || !day.stops[stopIndex]) return;
+      day.stops.splice(stopIndex, 1);
+      if (stopIndex < day.legs.length) day.legs.splice(stopIndex, 1);
+      else if (day.legs.length) day.legs.pop();
+      save();
+      render();
+    }
+
+    function clampStopIndex(day, from, to) {
+      const stop = day.stops[from];
+      if (!stop) return to;
+      const boundary = firstCancelledIndex(day);
+      if (stop.cancelled) return Math.max(boundary, Math.min(to, day.stops.length - 1));
+      return Math.max(0, Math.min(to, Math.max(0, boundary - 1)));
+    }
+
+    function relocateStop(day, from, to) {
+      if (!day || from === to || to < 0 || to >= day.stops.length) return from;
+      const startTime = day.stops[0]?.time || "";
+      const [stop] = day.stops.splice(from, 1);
+      day.stops.splice(to, 0, stop);
+      if (day.stops[0]) day.stops[0].time = startTime;
+      return to;
+    }
+
+    function moveStop(dayIndex, from, to) {
+      const day = state.days[dayIndex];
+      if (!day?.stops[from]) return;
+      const target = clampStopIndex(day, from, to);
+      if (target === from) return;
+      const landed = relocateStop(day, from, target);
+      save();
+      render(`[data-action="reorder-stop"][data-day="${dayIndex}"][data-stop="${landed}"]`);
+    }
+
+    function toggleCancel(dayIndex, stopIndex) {
+      const day = state.days[dayIndex];
+      const stop = day?.stops[stopIndex];
+      if (!stop) return;
+      if (!stop.cancelled) {
+        stop.cancelled = true;
+        relocateStop(day, stopIndex, day.stops.length - 1);
+      } else {
+        stop.cancelled = false;
+        const boundary = day.stops.findIndex((item) => item.cancelled);
+        const dest = boundary < 0 ? stopIndex : boundary;
+        relocateStop(day, stopIndex, dest > stopIndex ? dest - 1 : dest);
+      }
+      const next = day.stops.indexOf(stop);
+      save();
+      render(`[data-action="cancel-stop"][data-day="${dayIndex}"][data-stop="${next}"]`);
+    }
+
+    function moveStopToDay(fromDay, stopIndex, to) {
+      const source = state.days[fromDay];
+      if (!source?.stops[stopIndex]) return;
+      let targetIndex = to;
+      if (to === "new") {
+        state.days.push(blankDay(state.days.at(-1)?.date));
+        targetIndex = state.days.length - 1;
+      }
+      const target = state.days[targetIndex];
+      if (!target || targetIndex === fromDay) return;
+      const startTime = source.stops[0]?.time || "";
+      const [stop] = source.stops.splice(stopIndex, 1);
+      if (stopIndex < source.legs.length) source.legs.splice(stopIndex, 1);
+      else if (source.legs.length) source.legs.pop();
+      if (source.stops[0]) source.stops[0].time = startTime;
+      const at = stop.cancelled ? target.stops.length : firstCancelledIndex(target);
+      if (target.stops.length) {
+        const leg = { rides: [{ mode: "", duration: "" }] };
+        if (at >= target.stops.length) target.legs.push(leg);
+        else target.legs.splice(at, 0, leg);
+      }
+      target.stops.splice(at, 0, stop);
+      applyArrivalTimes(source);
+      applyArrivalTimes(target);
+      viewDay = targetIndex;
+      save();
+      render();
+    }
+
+    function openMove(dayIndex, stopIndex) {
+      const stop = state.days[dayIndex]?.stops[stopIndex];
+      if (!stop) return;
+      moveTarget = { dayIndex, stopIndex };
+      const place = String(stop.place || "").trim();
+      moveText.textContent = place ? `把「${place}」移到` : `把第 ${stopIndex + 1} 站移到`;
+      const choices = state.days.map((day, index) => {
+        if (index === dayIndex) return "";
+        const placeHint = day.stops.length
+          ? (String(day.stops[0]?.place || "").trim() || `${day.stops.length} 個站點`)
+          : "尚無行程";
+        const dateText = day.date ? `${day.date}(${weekdayLabel(day.date)})` : "";
+        const hint = dateText ? `${dateText} · ${placeHint}` : placeHint;
+        return `<button type="button" data-move-to="${index}">DAY-${index + 1}<small>${escapeHtml(hint)}</small></button>`;
+      }).join("");
+      moveDays.innerHTML = `${choices}<button type="button" data-move-to="new">新的一天<small>建立並移過去</small></button>`;
+      moveDialog.showModal();
+    }
+
+    function addRide(dayIndex, legIndex, rideIndex) {
+      const rides = state.days[dayIndex]?.legs[legIndex]?.rides;
+      if (!rides) return;
+      const at = Math.min(rideIndex + 1, rides.length);
+      rides.splice(at, 0, { mode: "", duration: "" });
+      save();
+      render(`[data-kind="leg"][data-day="${dayIndex}"][data-leg="${legIndex}"][data-ride="${at}"][data-field="mode"]`);
+    }
+
+    function deleteRide(dayIndex, legIndex, rideIndex) {
+      const rides = state.days[dayIndex]?.legs[legIndex]?.rides;
+      if (!rides || rides.length < 2 || !rides[rideIndex]) return;
+      rides.splice(rideIndex, 1);
+      save();
+      render();
+    }
+
+    function askDeleteRide(dayIndex, legIndex, rideIndex) {
+      const ride = state.days[dayIndex]?.legs[legIndex]?.rides?.[rideIndex];
+      if (!ride) return;
+      pendingDelete = { dayIndex, legIndex, rideIndex, ride: true };
+      const mode = String(ride.mode || "").trim();
+      document.getElementById("confirm-dialog-title").textContent = "刪除行程";
+      confirmText.textContent = mode ? `確定刪除「${mode}」？` : "確定刪除這段行程？";
+      confirmDialog.showModal();
+      document.getElementById("confirm-cancel").focus();
+    }
+
+    function toggleBackup(dayIndex, stopIndex) {
+      const stop = state.days[dayIndex]?.stops[stopIndex];
+      if (!stop) return;
+      const created = !stop.backup;
+      if (created) stop.backup = { place: "", mapQuery: "", time: "", stay: "", note: "", open: true };
+      else stop.backup.open = !stop.backup.open;
+      save();
+      const focus = created
+        ? `[data-kind="backup"][data-day="${dayIndex}"][data-stop="${stopIndex}"][data-field="place"]`
+        : `[data-action="toggle-backup"][data-day="${dayIndex}"][data-stop="${stopIndex}"]`;
+      render(focus);
+    }
+
+    function deleteBackup(dayIndex, stopIndex) {
+      const stop = state.days[dayIndex]?.stops[stopIndex];
+      if (!stop?.backup) return;
+      stop.backup = null;
+      save();
+      render();
+    }
+
+    function askDeleteStop(dayIndex, stopIndex, backup) {
+      const stop = state.days[dayIndex]?.stops[stopIndex];
+      const record = backup ? stop?.backup : stop;
+      if (!record) return;
+      pendingDelete = { dayIndex, stopIndex, backup: Boolean(backup) };
+      const place = String(record.place || "").trim();
+      document.getElementById("confirm-dialog-title").textContent = backup ? "刪除備案" : "刪除行程";
+      confirmText.textContent = backup
+        ? (place ? `確定刪除「${place}」備案？` : "確定刪除這個備案？")
+        : (place ? `確定刪除「${place}」？` : "確定刪除這個站點？");
+      confirmDialog.showModal();
+      document.getElementById("confirm-cancel").focus();
+    }
+
+    function hideSuggest() {
+      pinSuggest.hidden = true;
+      pinSuggest.replaceChildren();
+    }
+
+    function shortName(item) {
+      const names = item?.namedetails || {};
+      return names["name:zh-Hant"] || names["name:zh"] || names.name || item?.name || String(item?.display_name || "").split(",")[0].trim();
+    }
+
+    function suggestLabel(item) {
+      const name = shortName(item);
+      const address = item?.address || {};
+      const extra = [address.road, address.suburb, address.neighbourhood, address.quarter, address.city_district, address.city, address.town, address.village, address.state]
+        .map((part) => String(part || "").trim())
+        .filter((part, index, all) => part && part !== name && all.indexOf(part) === index)
+        .slice(0, 2)
+        .join(" ");
+      return extra ? `${name} · ${extra}` : name;
+    }
+
+    function parsePoint(value) {
+      const match = String(value || "").trim().match(/^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/);
+      if (!match) return null;
+      const lat = Number(match[1]);
+      const lng = Number(match[2]);
+      if (Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
+      return { lat, lng };
+    }
+
+    function worldPoint(lat, lng, zoom) {
+      const scale = 256 * 2 ** zoom;
+      const clamped = Math.max(-85, Math.min(85, lat));
+      const sin = Math.sin(clamped * Math.PI / 180);
+      return {
+        x: (lng + 180) / 360 * scale,
+        y: (0.5 - Math.log((1 + sin) / (1 - sin)) / (4 * Math.PI)) * scale
+      };
+    }
+
+    function unproject(x, y, zoom) {
+      const scale = 256 * 2 ** zoom;
+      const lng = x / scale * 360 - 180;
+      const n = Math.PI - 2 * Math.PI * y / scale;
+      const lat = 180 / Math.PI * Math.atan(Math.sinh(n));
+      return { lat, lng };
+    }
+
+    function pointAt(view, x, y, width, height) {
+      const center = worldPoint(view.lat, view.lng, view.zoom);
+      return unproject(center.x + (x - width / 2), center.y + (y - height / 2), view.zoom);
+    }
+
+    function shiftView(view, dx, dy) {
+      const center = worldPoint(view.lat, view.lng, view.zoom);
+      return { zoom: view.zoom, ...unproject(center.x - dx, center.y - dy, view.zoom) };
+    }
+
+    function nearPoint(lat, lng, otherLat, otherLng, meters) {
+      const rad = Math.PI / 180;
+      const dLat = (otherLat - lat) * rad;
+      const dLng = (otherLng - lng) * rad;
+      const step = Math.sin(dLat / 2) ** 2 + Math.cos(lat * rad) * Math.cos(otherLat * rad) * Math.sin(dLng / 2) ** 2;
+      return 2 * 6371000 * Math.asin(Math.min(1, Math.sqrt(step))) <= meters;
+    }
+
+    function readEmbedView(html) {
+      const center = String(html || "").match(/\[-?\d+(?:\.\d+)?,(-?\d+\.\d+),(-?\d+\.\d+)\],\[0,0,0\]/);
+      const zoom = String(html || "").match(/\],(\d{1,2}),null,\[\[/);
+      if (!center) return null;
+      return {
+        lng: Number(center[1]),
+        lat: Number(center[2]),
+        zoom: zoom ? Number(zoom[1]) : 16
+      };
+    }
+
+    function readEmbedName(html) {
+      const match = String(html || "").match(/\],"([^"\\]{1,80})",\["/);
+      const name = match ? match[1] : "";
+      if (!name || /\d+°/.test(name) || /^[\d\s.,+-]+$/.test(name)) return "";
+      return name;
+    }
+
+    async function fetchGoogleEmbed(query) {
+      const response = await fetch(`https://maps.google.com/maps?hl=zh-TW&z=16&output=embed&q=${encodeURIComponent(query)}`);
+      if (!response.ok) return "";
+      return response.text();
+    }
+
+    const embedViewCache = new Map();
+
+    function embedViewFor(query) {
+      const key = String(query || "").trim();
+      if (!key) return Promise.resolve(null);
+      const saved = embedViewCache.get(key);
+      if (saved) return saved;
+      const job = fetchGoogleEmbed(key).then((html) => readEmbedView(html)).catch(() => null);
+      embedViewCache.set(key, job);
+      return job.then((view) => {
+        if (!view) embedViewCache.delete(key);
+        return view;
+      });
+    }
+
+    async function resolveLandmark(lat, lng, token) {
+      let name = "";
+      try {
+        const response = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lng)}&accept-language=zh-TW&namedetails=1&addressdetails=1&zoom=18`, {
+          headers: { "Accept-Language": "zh-TW,zh;q=0.9" }
+        });
+        if (token !== pinSearchToken) return null;
+        if (response.ok) {
+          const data = await response.json();
+          if (!vaguePlace(data)) name = shortName(data);
+        }
+      } catch (error) {
+        void error;
+      }
+      if (token !== pinSearchToken) return null;
+      if (!name) name = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+      return { name, lat, lng };
+    }
+
+    function reflectPlace(dayIndex, stopIndex, backup, record) {
+      const kind = backup ? "backup" : "stop";
+      const field = stage.querySelector(`[data-kind="${kind}"][data-day="${dayIndex}"][data-stop="${stopIndex}"][data-field="place"]`);
+      if (field) field.value = record.place;
+      const root = field?.closest(".stop");
+      if (root) {
+        syncStopPlace(root, record, true);
+        root.querySelector(".pin-btn")?.classList.toggle("is-set", Boolean(String(record.mapQuery || "").trim()));
+      }
+      save();
+      if (!backup && dayIndex === viewDay) paintDayMap(state.days[dayIndex], dayIndex);
+    }
+
+    function publishDialogPlace(name, point) {
+      pinDialogInput.value = name;
+      pinResolved = { lat: point.lat, lng: point.lng, query: name };
+      const stop = pinRecord();
+      if (!stop || !pinTarget) return;
+      stop.place = name;
+      stop.mapQuery = `${Number(point.lat).toFixed(6)},${Number(point.lng).toFixed(6)}`;
+      reflectPlace(pinTarget.dayIndex, pinTarget.stopIndex, pinTarget.backup, stop);
+    }
+
+    function vaguePlace(item) {
+      const kind = `${item?.category || ""} ${item?.type || ""} ${item?.addresstype || ""}`;
+      return /administrative|boundary|postcode|suburb|neighbourhood|quarter|city|town|village|hamlet|residential|county|state|country|region|road|highway/.test(kind);
+    }
+
+    function visibleFrame() {
+      const frames = pinDialogMap.querySelectorAll("iframe.google-map-frame");
+      return frames[frames.length - 1] || null;
+    }
+
+    function swapFrame(src) {
+      const existing = [...pinDialogMap.querySelectorAll("iframe.google-map-frame")];
+      if (existing.length === 1 && existing[0].dataset.src === src) return;
+      const token = ++frameToken;
+      const frame = document.createElement("iframe");
+      frame.className = "google-map-frame";
+      frame.title = "Google 地圖";
+      frame.loading = "eager";
+      frame.referrerPolicy = "no-referrer-when-downgrade";
+      frame.dataset.src = src;
+      frame.style.opacity = existing.length ? "0" : "1";
+      frame.src = src;
+      const hit = pinDialogMap.querySelector(".pin-map-hit");
+      pinDialogMap.insertBefore(frame, hit || null);
+      if (!existing.length) return;
+      const reveal = () => {
+        if (token !== frameToken) {
+          frame.remove();
+          return;
+        }
+        frame.style.opacity = "1";
+        window.setTimeout(() => {
+          if (token !== frameToken) return;
+          existing.forEach((node) => node.remove());
+        }, 200);
+      };
+      frame.addEventListener("load", reveal, { once: true });
+    }
+
+    function viewSrc(lat, lng, zoom) {
+      return `https://maps.google.com/maps?hl=zh-TW&t=m&z=${zoom}&output=embed&ll=${Number(lat).toFixed(6)},${Number(lng).toFixed(6)}`;
+    }
+
+    function chosenPin() {
+      let pin = pinDialogMap.querySelector(".pin-choice");
+      if (pin) return pin;
+      pin = document.createElement("div");
+      pin.className = "pin-choice";
+      pin.hidden = true;
+      pin.innerHTML = `<svg viewBox="0 0 24 36" width="28" height="36" aria-hidden="true"><path d="M12 35s10-11 10-19A10 10 0 1 0 2 16c0 8 10 19 10 19z" fill="#e23b3b"/><circle cx="12" cy="15" r="4" fill="#fff"/></svg>`;
+      pinDialogMap.appendChild(pin);
+      return pin;
+    }
+
+    function frameSrcForView(view) {
+      if (!view) return googleMapSrc([], 6);
+      if (pinMode === "pin") return viewSrc(view.lat, view.lng, view.zoom);
+      const name = String(pinResolved?.query || pinDialogInput.value || "").trim();
+      if (name && !parsePoint(name)) return googleMapSrc([name], view.zoom || 16);
+      return googleMapSrc([{ lat: view.lat, lng: view.lng }], view.zoom || 16);
+    }
+
+    function paintPinMode() {
+      pinDialogMap.classList.toggle("is-pin", pinMode === "pin");
+      pinDialogMap.classList.toggle("is-place", pinMode === "place");
+      document.querySelectorAll("[data-pin-mode]").forEach((button) => {
+        button.setAttribute("aria-pressed", String(button.dataset.pinMode === pinMode));
+      });
+    }
+
+    function applyPinMode(mode) {
+      pinMode = mode === "pin" ? "pin" : "place";
+      paintPinMode();
+      if (pinView) showPinView(pinView);
+    }
+
+    function showChosenPin() {
+      const pin = chosenPin();
+      if (pinMode !== "pin" || !pinPoint || !pinView) {
+        pin.hidden = true;
+        return;
+      }
+      const box = pinDialogMap.getBoundingClientRect();
+      if (!box.width || !box.height) {
+        window.requestAnimationFrame(showChosenPin);
+        return;
+      }
+      const center = worldPoint(pinView.lat, pinView.lng, pinView.zoom);
+      const target = worldPoint(pinPoint.lat, pinPoint.lng, pinView.zoom);
+      pin.hidden = false;
+      pin.style.left = `${box.width / 2 + (target.x - center.x)}px`;
+      pin.style.top = `${box.height / 2 + (target.y - center.y)}px`;
+    }
+
+    function resetFrameMotion() {
+      pinZoomFrom = 0;
+      pinDialogMap.querySelectorAll("iframe.google-map-frame").forEach((frame) => {
+        frame.style.transform = "";
+      });
+    }
+
+    function showPinView(view) {
+      if (!view) return;
+      resetFrameMotion();
+      setPinFrame(frameSrcForView(view));
+      showChosenPin();
+    }
+
+    function schedulePinView() {
+      clearTimeout(pinFrameTimer);
+      pinFrameTimer = window.setTimeout(() => {
+        pinZoomFrom = 0;
+        if (pinView) showPinView(pinView);
+      }, 240);
+    }
+
+    function bindPinGestures(hit, zoomBox) {
+      zoomBox.addEventListener("click", (event) => {
+        const button = event.target.closest("[data-zoom]");
+        if (pinMode !== "pin" || !button || !pinView || !pinReady) return;
+        event.preventDefault();
+        clearTimeout(pinFrameTimer);
+        pinView = { ...pinView, zoom: Math.min(19, Math.max(5, pinView.zoom + Number(button.dataset.zoom))) };
+        showPinView(pinView);
+      });
+      hit.addEventListener("wheel", (event) => {
+        if (pinMode !== "pin" || !pinView || !pinReady) return;
+        event.preventDefault();
+        if (!pinZoomFrom) pinZoomFrom = pinView.zoom;
+        const zoom = Math.min(19, Math.max(5, pinView.zoom + (event.deltaY < 0 ? 1 : -1)));
+        pinView = { lat: pinView.lat, lng: pinView.lng, zoom };
+        const frame = visibleFrame();
+        if (frame) frame.style.transform = `scale(${2 ** (zoom - pinZoomFrom)})`;
+        schedulePinView();
+      }, { passive: false });
+      hit.addEventListener("pointerdown", (event) => {
+        if (pinMode !== "pin" || !pinView || !pinReady || event.button !== 0) return;
+        pinDrag = { id: event.pointerId, x: event.clientX, y: event.clientY, moved: false };
+        try { hit.setPointerCapture(event.pointerId); } catch (error) { void error; }
+      });
+      hit.addEventListener("pointermove", (event) => {
+        if (!pinDrag || event.pointerId !== pinDrag.id) return;
+        const dx = event.clientX - pinDrag.x;
+        const dy = event.clientY - pinDrag.y;
+        if (Math.hypot(dx, dy) <= 5) return;
+        pinDrag.moved = true;
+        hit.classList.add("is-panning");
+        const frame = visibleFrame();
+        if (frame) frame.style.transform = `translate(${dx}px, ${dy}px)`;
+        const pin = pinDialogMap.querySelector(".pin-choice");
+        if (pin && !pin.hidden) {
+          if (pinDrag.pinLeft == null) {
+            pinDrag.pinLeft = parseFloat(pin.style.left) || 0;
+            pinDrag.pinTop = parseFloat(pin.style.top) || 0;
+          }
+          pin.style.left = `${pinDrag.pinLeft + dx}px`;
+          pin.style.top = `${pinDrag.pinTop + dy}px`;
+        }
+      });
+      hit.addEventListener("pointerup", (event) => {
+        if (!pinDrag || event.pointerId !== pinDrag.id) return;
+        const drag = pinDrag;
+        pinDrag = null;
+        hit.classList.remove("is-panning");
+        const dx = event.clientX - drag.x;
+        const dy = event.clientY - drag.y;
+        if (drag.moved && pinView && pinReady) {
+          pinView = shiftView(pinView, dx, dy);
+          showPinView(pinView);
+          return;
+        }
+        resetFrameMotion();
+        if (!pinView || !pinReady) return;
+        hideSuggest();
+        const rect = pinDialogMap.getBoundingClientRect();
+        const x = event.clientX - rect.left;
+        const y = event.clientY - rect.top;
+        const point = pointAt(pinView, x, y, rect.width, rect.height);
+        clearTimeout(pinTimer);
+        const token = ++pinSearchToken;
+        pinPoint = point;
+        pinResolved = null;
+        showChosenPin();
+        pinPick = applyClickedPlace(point.lat, point.lng, token);
+      });
+      hit.addEventListener("pointercancel", () => {
+        pinDrag = null;
+        hit.classList.remove("is-panning");
+        resetFrameMotion();
+        showChosenPin();
+      });
+    }
+
+    function setPinFrame(src) {
+      let frame = pinDialogMap.querySelector("iframe.google-map-frame");
+      if (!frame) {
+        frame = document.createElement("iframe");
+        frame.className = "google-map-frame";
+        frame.title = "Google 地圖";
+        frame.loading = "eager";
+        frame.referrerPolicy = "no-referrer-when-downgrade";
+        pinDialogMap.appendChild(frame);
+      }
+      resetFrameMotion();
+      if (frame.dataset.src === src) {
+        ensurePinHit();
+        return;
+      }
+      frame.dataset.src = src;
+      frame.src = src;
+      ensurePinHit();
+    }
+
+    function ensurePinHit() {
+      if (pinDialogMap.querySelector(".pin-map-hit")) return;
+      const hit = document.createElement("div");
+      hit.className = "pin-map-hit";
+      hit.title = "點選地標";
+      const zoom = document.createElement("div");
+      zoom.className = "pin-map-zoom";
+      zoom.innerHTML = `<button type="button" data-zoom="1" aria-label="放大">＋</button><button type="button" data-zoom="-1" aria-label="縮小">－</button>`;
+      pinDialogMap.append(hit, zoom);
+      bindPinGestures(hit, zoom);
+    }
+
+    function setPinMarker(lat, lng) {
+      pinPoint = { lat, lng };
+      pinView = { lat, lng, zoom: pinView?.zoom && pinView.zoom > 10 ? pinView.zoom : 16 };
+      pinReady = true;
+      showPinView(pinView);
+    }
+
+    function clearPinMarker() {
+      pinPoint = null;
+      pinResolved = null;
+      pinReady = true;
+      pinView = { lat: 25.033, lng: 121.5654, zoom: 6 };
+      showPinView(pinView);
+    }
+
+    async function searchPlaces(query) {
+      const text = query.trim();
+      if (!text) return [];
+      const response = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&accept-language=zh-TW&namedetails=1&addressdetails=1&q=${encodeURIComponent(text)}`, {
+        headers: { "Accept-Language": "zh-TW,zh;q=0.9" }
+      });
+      if (!response.ok) return [];
+      const data = await response.json();
+      return Array.isArray(data) ? data : [];
+    }
+
+    function showSuggest(list, query) {
+      pinSuggest.replaceChildren();
+      const seen = new Set();
+      const items = [];
+      list.forEach((item) => {
+        const label = suggestLabel(item);
+        if (!label || label === query || seen.has(label)) return;
+        seen.add(label);
+        items.push({ item, label });
+      });
+      if (!items.length) {
+        pinSuggest.hidden = true;
+        return;
+      }
+      items.forEach(({ item, label }) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = label;
+        button.addEventListener("click", () => choosePlace(item));
+        pinSuggest.appendChild(button);
+      });
+      pinSuggest.hidden = false;
+    }
+
+    function showGoogleSearch(text, zoom, token, publish) {
+      pinReady = false;
+      pinResolved = null;
+      pinLocate = syncPinView(text, token ?? pinSearchToken, zoom || pinView?.zoom || 16, publish);
+    }
+
+    async function syncPinView(query, token, zoom, publish) {
+      try {
+        const html = await fetchGoogleEmbed(query);
+        if (token !== pinSearchToken) return;
+        const view = readEmbedView(html);
+        if (view) {
+          pinView = { lat: view.lat, lng: view.lng, zoom: zoom || view.zoom || 16 };
+          pinPoint = { lat: view.lat, lng: view.lng };
+          pinResolved = { lat: view.lat, lng: view.lng, query };
+          showPinView(pinView);
+          if (publish) publishDialogPlace(query, pinResolved);
+        }
+      } catch (error) {
+        void error;
+      } finally {
+        if (token === pinSearchToken) pinReady = true;
+      }
+    }
+
+    async function applyClickedPlace(lat, lng, token) {
+      const found = await resolveLandmark(lat, lng, token);
+      if (!found || token !== pinSearchToken) return;
+      publishDialogPlace(found.name, { lat, lng });
+    }
+
+    function choosePlace(item) {
+      const name = shortName(item);
+      const lat = Number(item.lat);
+      const lng = Number(item.lon);
+      pinSearchToken += 1;
+      pinDialogInput.value = name;
+      hideSuggest();
+      pinPublish = true;
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+        showGoogleSearch(name, 16, pinSearchToken, true);
+        return;
+      }
+      pinView = { lat, lng, zoom: 16 };
+      pinPoint = { lat, lng };
+      pinResolved = { lat, lng, query: name };
+      pinReady = true;
+      showPinView(pinView);
+      publishDialogPlace(name, pinResolved);
+    }
+
+    async function reverseName(lat, lng) {
+      const response = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lng)}&accept-language=zh-TW&namedetails=1&addressdetails=1&zoom=18`, {
+        headers: { "Accept-Language": "zh-TW,zh;q=0.9" }
+      });
+      if (!response.ok) return "";
+      return shortName(await response.json());
+    }
+
+    function dropPin(lat, lng) {
+      const token = ++pinSearchToken;
+      hideSuggest();
+      setPinMarker(lat, lng);
+      pinPick = reverseName(lat, lng).then((name) => {
+        if (token !== pinSearchToken) return;
+        pinDialogInput.value = name || `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+      }).catch(() => {
+        if (token === pinSearchToken) pinDialogInput.value = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+      });
+    }
+
+    function locateQuery(query) {
+      const token = ++pinSearchToken;
+      const publish = pinPublish;
+      const text = query.trim();
+      if (!text) {
+        hideSuggest();
+        clearPinMarker();
+        return;
+      }
+      pinPoint = null;
+      pinResolved = null;
+      showGoogleSearch(text, pinView?.zoom || 16, token, publish);
+    }
+
+    function pinRecord() {
+      if (!pinTarget) return null;
+      const stop = state.days[pinTarget.dayIndex]?.stops[pinTarget.stopIndex];
+      if (!stop) return null;
+      return pinTarget.backup ? stop.backup : stop;
+    }
+
+    function commitPin() {
+      const stop = pinRecord();
+      if (!stop) return;
+      const name = pinDialogInput.value.trim();
+      const point = pinResolved;
+      const query = point ? `${Number(point.lat).toFixed(6)},${Number(point.lng).toFixed(6)}` : "";
+      if (name) {
+        stop.place = name;
+        stop.mapQuery = query;
+      } else if (query) {
+        stop.place = "";
+        stop.mapQuery = query;
+      } else {
+        stop.place = "";
+        stop.mapQuery = "";
+      }
+      save();
+    }
+
+    function openPin(dayIndex, stopIndex, button) {
+      const backup = button?.dataset.kind === "backup";
+      const stop = state.days[dayIndex]?.stops[stopIndex];
+      const record = backup ? stop?.backup : stop;
+      if (!record) return;
+      pinTarget = { dayIndex, stopIndex, backup };
+      const savedPoint = parsePoint(record.mapQuery);
+      pinDialogInput.value = (record.place || (savedPoint ? "" : record.mapQuery) || "").trim();
+      hideSuggest();
+      button.setAttribute("aria-expanded", "true");
+      pinPublish = false;
+      paintPinMode();
+      pinDialog.showModal();
+      if (savedPoint) {
+        pinResolved = { lat: savedPoint.lat, lng: savedPoint.lng, query: pinDialogInput.value.trim() };
+        setPinMarker(savedPoint.lat, savedPoint.lng);
+      } else if (pinDialogInput.value) {
+        locateQuery(pinDialogInput.value);
+      } else {
+        clearPinMarker();
+      }
+    }
+
+    function mainStopEls() {
+      return [...stage.querySelectorAll(".stop-group > .stop:not(.stop-backup)")];
+    }
+
+    function stopIndexAt(clientY) {
+      const stops = mainStopEls();
+      if (!stops.length) return 0;
+      for (let index = 0; index < stops.length; index += 1) {
+        const rect = stops[index].getBoundingClientRect();
+        if (clientY < rect.top + rect.height / 2) return index;
+      }
+      return stops.length - 1;
+    }
+
+    function clearStopDrag() {
+      stage.querySelectorAll(".stop.is-dragging, .stop.is-drop").forEach((el) => {
+        el.classList.remove("is-dragging", "is-drop");
+      });
+      stopDrag = null;
+    }
+
+    stage.addEventListener("pointerdown", (event) => {
+      const handle = event.target.closest("[data-action='reorder-stop']");
+      if (!handle || event.button !== 0) return;
+      event.preventDefault();
+      handle.closest(".stop")?.classList.add("is-dragging");
+      stopDrag = {
+        pointerId: event.pointerId,
+        dayIndex: Number(handle.dataset.day),
+        from: Number(handle.dataset.stop),
+        to: Number(handle.dataset.stop),
+        originY: event.clientY,
+        moved: false
+      };
+      try { handle.setPointerCapture(event.pointerId); } catch (error) { void error; }
+    });
+
+    stage.addEventListener("pointermove", (event) => {
+      if (!stopDrag || event.pointerId !== stopDrag.pointerId) return;
+      if (Math.abs(event.clientY - stopDrag.originY) > 3) stopDrag.moved = true;
+      const to = clampStopIndex(state.days[stopDrag.dayIndex], stopDrag.from, stopIndexAt(event.clientY));
+      stopDrag.to = to;
+      mainStopEls().forEach((el, index) => {
+        el.classList.toggle("is-drop", stopDrag.moved && index === to && index !== stopDrag.from);
+      });
+    });
+
+    stage.addEventListener("pointerup", (event) => {
+      if (!stopDrag || event.pointerId !== stopDrag.pointerId) return;
+      if (Math.abs(event.clientY - stopDrag.originY) > 3) stopDrag.moved = true;
+      const to = clampStopIndex(state.days[stopDrag.dayIndex], stopDrag.from, stopIndexAt(event.clientY));
+      const { dayIndex, from, moved } = stopDrag;
+      clearStopDrag();
+      if (moved && to !== from) moveStop(dayIndex, from, to);
+    });
+
+    stage.addEventListener("pointercancel", (event) => {
+      if (!stopDrag || event.pointerId !== stopDrag.pointerId) return;
+      clearStopDrag();
+    });
+
+    stage.addEventListener("keydown", (event) => {
+      const handle = event.target.closest("[data-action='reorder-stop']");
+      if (!handle || (event.key !== "ArrowUp" && event.key !== "ArrowDown")) return;
+      event.preventDefault();
+      const from = Number(handle.dataset.stop);
+      const to = event.key === "ArrowUp" ? from - 1 : from + 1;
+      moveStop(Number(handle.dataset.day), from, to);
+    });
+
+    stage.addEventListener("click", (event) => {
+      const nav = event.target.closest("a.stop-nav");
+      if (nav && (nav.classList.contains("is-off") || !nav.getAttribute("href"))) {
+        event.preventDefault();
+        return;
+      }
+      const button = event.target.closest("[data-action]");
+      if (!button) return;
+      const dayIndex = Number(button.dataset.day);
+      if (button.dataset.action === "add-stop") addStop(dayIndex);
+      if (button.dataset.action === "insert-stop") insertStop(dayIndex, Number(button.dataset.at));
+      if (button.dataset.action === "add-ride") addRide(dayIndex, Number(button.dataset.leg), Number(button.dataset.ride));
+      if (button.dataset.action === "delete-ride") askDeleteRide(dayIndex, Number(button.dataset.leg), Number(button.dataset.ride));
+      if (button.dataset.action === "delete-stop") askDeleteStop(dayIndex, Number(button.dataset.stop));
+      if (button.dataset.action === "delete-backup") askDeleteStop(dayIndex, Number(button.dataset.stop), true);
+      if (button.dataset.action === "toggle-backup") toggleBackup(dayIndex, Number(button.dataset.stop));
+      if (button.dataset.action === "move-stop") openMove(dayIndex, Number(button.dataset.stop));
+      if (button.dataset.action === "cancel-stop") toggleCancel(dayIndex, Number(button.dataset.stop));
+      if (button.dataset.action === "open-pin") openPin(dayIndex, Number(button.dataset.stop), button);
+      if (button.dataset.action === "delete-day") {
+        if (state.days.length < 2) return;
+        if (!confirm(`刪除 DAY-${dayIndex + 1}？`)) return;
+        state.days.splice(dayIndex, 1);
+        if (viewDay >= state.days.length) viewDay = state.days.length - 1;
+        save();
+        render();
+      }
+    });
+
+    addDayBtn.addEventListener("click", () => {
+      state.days.push(blankDay(state.days.at(-1)?.date));
+      viewDay = state.days.length - 1;
+      save();
+      render();
+    });
+
+    function paintWeekday(field) {
+      const label = field.parentElement?.querySelector(".day-weekday");
+      if (!label) return;
+      const weekday = weekdayLabel(field.value);
+      label.textContent = weekday ? `(${weekday})` : "";
+    }
+
+    stage.addEventListener("focusin", (event) => {
+      const dateField = event.target.closest("[data-date]");
+      if (dateField) {
+        dateField.select();
+        return;
+      }
+      const field = event.target.closest("[data-time]");
+      if (!field) return;
+      field.value = "";
+      field.removeAttribute("aria-invalid");
+    });
+
+    stage.addEventListener("focusout", (event) => {
+      const dateField = event.target.closest("[data-date]");
+      if (dateField) {
+        const day = state.days[Number(dateField.dataset.day)];
+        if (!day) return;
+        const committed = commitDate(maskDate(dateField.value));
+        if (committed == null) dateField.value = day.date || "";
+        else {
+          dateField.value = committed;
+          const changed = day.date !== committed;
+          day.date = committed;
+          const followed = fillFollowingDates(Number(dateField.dataset.day));
+          if (changed || followed) save();
+        }
+        dateField.removeAttribute("aria-invalid");
+        paintWeekday(dateField);
+        return;
+      }
+      const field = event.target.closest("[data-time]");
+      if (!field) {
+        const placeField = event.target.closest("[data-kind='stop'][data-field='place']");
+        if (placeField) paintDayMap(state.days[viewDay], viewDay);
+        return;
+      }
+      const clock = field.dataset.time === "clock";
+      const committed = commitTime(maskTime(field.value, clock), clock);
+      const record = timeRecord(field);
+      if (!record) return;
+      const key = field.dataset.field;
+      if (!committed) {
+        field.value = record[key] || "";
+        field.removeAttribute("aria-invalid");
+        return;
+      }
+      field.value = committed;
+      field.removeAttribute("aria-invalid");
+      if (writeTime(field, committed)) save();
+    });
+
+    stage.addEventListener("input", (event) => {
+      const dateField = event.target.closest("[data-date]");
+      if (dateField) {
+        const masked = maskDate(dateField.value);
+        if (dateField.value !== masked) {
+          dateField.value = masked;
+          dateField.setSelectionRange(masked.length, masked.length);
+        }
+        const committed = commitDate(masked);
+        dateField.toggleAttribute("aria-invalid", committed == null && Boolean(masked));
+        paintWeekday(dateField);
+        if (committed == null) return;
+        const dayIndex = Number(dateField.dataset.day);
+        const day = state.days[dayIndex];
+        if (!day) return;
+        const changed = day.date !== committed;
+        day.date = committed;
+        const followed = fillFollowingDates(dayIndex);
+        if (changed || followed) save();
+        return;
+      }
+      const field = event.target.closest("[data-field]");
+      if (!field) return;
+      if (field.dataset.time) {
+        const clock = field.dataset.time === "clock";
+        const masked = maskTime(field.value, clock);
+        if (field.value !== masked) {
+          field.value = masked;
+          field.setSelectionRange(masked.length, masked.length);
+        }
+        const committed = commitTime(masked, clock);
+        if (!committed) {
+          field.toggleAttribute("aria-invalid", Boolean(masked));
+          return;
+        }
+        field.value = committed;
+        field.removeAttribute("aria-invalid");
+        if (writeTime(field, committed)) save();
+        return;
+      }
+      const day = state.days[Number(field.dataset.day)];
+      if (!day) return;
+      if (field.dataset.kind === "stop") {
+        const stop = day.stops[Number(field.dataset.stop)];
+        if (!stop || !(field.dataset.field in stop)) return;
+        stop[field.dataset.field] = field.value;
+        if (field.dataset.field === "place") {
+          if (!field.value.trim()) stop.mapQuery = "";
+          syncStopPlace(field.closest(".stop"), stop);
+        }
+        if (field.dataset.field === "time" || field.dataset.field === "stay") refreshTimes(day, Number(field.dataset.day));
+      } else if (field.dataset.kind === "backup") {
+        const backup = day.stops[Number(field.dataset.stop)]?.backup;
+        if (!backup || !(field.dataset.field in backup) || field.dataset.field === "open") return;
+        backup[field.dataset.field] = field.value;
+        if (field.dataset.field === "place") {
+          if (!field.value.trim()) backup.mapQuery = "";
+          syncStopPlace(field.closest(".stop"), backup);
+        }
+      } else if (field.dataset.kind === "leg") {
+        const ride = day.legs[Number(field.dataset.leg)]?.rides?.[Number(field.dataset.ride)];
+        if (!ride || !(field.dataset.field in ride)) return;
+        ride[field.dataset.field] = field.value;
+        if (field.dataset.field === "duration") refreshTimes(day, Number(field.dataset.day));
+      }
+      save();
+    });
+
+    pinDialog.addEventListener("close", () => {
+      stage.querySelectorAll('.pin-btn[aria-expanded="true"]').forEach((button) => {
+        button.setAttribute("aria-expanded", "false");
+      });
+      pinTarget = null;
+      hideSuggest();
+    });
+
+    pinDialog.addEventListener("click", (event) => {
+      if (event.target === pinDialog) pinDialog.close();
+    });
+
+    document.getElementById("pin-dialog-close").addEventListener("click", () => pinDialog.close());
+
+    document.querySelector(".pin-mode").addEventListener("click", (event) => {
+      const button = event.target.closest("[data-pin-mode]");
+      if (!button || button.dataset.pinMode === pinMode) return;
+      applyPinMode(button.dataset.pinMode);
+    });
+
+    document.getElementById("pin-dialog-form").addEventListener("submit", (event) => {
+      event.preventDefault();
+    });
+
+    document.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" || event.isComposing || event.keyCode === 229) return;
+      const field = event.target;
+      if (!(field instanceof HTMLInputElement) || field === pinDialogInput) return;
+      event.preventDefault();
+      field.blur();
+    });
+
+    pinDialogInput.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" || event.isComposing || event.keyCode === 229) return;
+      event.preventDefault();
+      hideSuggest();
+      document.getElementById("pin-dialog-save").click();
+    });
+
+    pinDialogInput.addEventListener("input", () => {
+      pinPoint = null;
+      pinResolved = null;
+      pinPublish = true;
+      clearTimeout(pinTimer);
+      const token = ++pinSearchToken;
+      pinTimer = setTimeout(() => {
+        if (token !== pinSearchToken) return;
+        const query = pinDialogInput.value.trim();
+        if (!query) {
+          hideSuggest();
+          clearPinMarker();
+          return;
+        }
+        pinPoint = null;
+        pinResolved = null;
+        showGoogleSearch(query, pinView?.zoom || 16, token, true);
+        pinPick = searchPlaces(query).then((list) => {
+          if (token !== pinSearchToken) return;
+          showSuggest(list, query);
+        }).catch(() => {
+          if (token === pinSearchToken) hideSuggest();
+        });
+      }, 400);
+    });
+
+    document.getElementById("pin-dialog-clear").addEventListener("click", () => {
+      clearTimeout(pinTimer);
+      pinSearchToken += 1;
+      pinDialogInput.value = "";
+      pinResolved = null;
+      hideSuggest();
+      clearPinMarker();
+      pinDialogInput.focus();
+    });
+
+    document.getElementById("pin-dialog-save").addEventListener("click", async () => {
+      clearTimeout(pinTimer);
+      try { await pinPick; } catch (error) { void error; }
+      const typed = pinDialogInput.value.trim();
+      if (typed && pinResolved?.query !== typed) {
+        const token = ++pinSearchToken;
+        pinLocate = syncPinView(typed, token);
+      }
+      try { await pinLocate; } catch (error) { void error; }
+      commitPin();
+      render();
+    });
+
+    document.getElementById("confirm-form").addEventListener("submit", (event) => {
+      event.preventDefault();
+    });
+
+    document.getElementById("confirm-cancel").addEventListener("click", () => {
+      pendingDelete = null;
+      confirmDialog.close();
+    });
+
+    confirmDialog.addEventListener("click", (event) => {
+      if (event.target === confirmDialog) {
+        pendingDelete = null;
+        confirmDialog.close();
+      }
+    });
+
+    confirmDialog.addEventListener("close", () => {
+      pendingDelete = null;
+    });
+
+    document.getElementById("confirm-ok").addEventListener("click", () => {
+      const target = pendingDelete;
+      pendingDelete = null;
+      confirmDialog.close();
+      if (!target) return;
+      if (target.backup) deleteBackup(target.dayIndex, target.stopIndex);
+      else if (target.ride) deleteRide(target.dayIndex, target.legIndex, target.rideIndex);
+      else deleteStop(target.dayIndex, target.stopIndex);
+    });
+
+    document.getElementById("move-form").addEventListener("submit", (event) => {
+      event.preventDefault();
+    });
+
+    document.getElementById("move-cancel").addEventListener("click", () => {
+      moveTarget = null;
+      moveDialog.close();
+    });
+
+    moveDialog.addEventListener("click", (event) => {
+      if (event.target === moveDialog) {
+        moveTarget = null;
+        moveDialog.close();
+      }
+    });
+
+    moveDialog.addEventListener("close", () => {
+      moveTarget = null;
+    });
+
+    moveDays.addEventListener("click", (event) => {
+      const choice = event.target.closest("[data-move-to]");
+      const target = moveTarget;
+      if (!choice || !target) return;
+      const to = choice.dataset.moveTo === "new" ? "new" : Number(choice.dataset.moveTo);
+      moveTarget = null;
+      moveDialog.close();
+      moveStopToDay(target.dayIndex, target.stopIndex, to);
+    });
+
+    const titleInput = document.getElementById("trip-title");
+
+    function paintTitle() {
+      const title = readTitle(state.title);
+      state.title = title;
+      titleInput.value = title;
+      document.title = title;
+    }
+
+    titleInput.addEventListener("input", () => {
+      const title = titleInput.value.replace(/\s+/g, " ").trim();
+      document.title = title || readTitle(state.title);
+      if (!title || state.title === title) return;
+      state.title = title;
+      save();
+    });
+
+    titleInput.addEventListener("focusout", () => {
+      paintTitle();
+    });
+
+    prevBtn.addEventListener("click", () => showDay(viewDay - 1));
+    nextBtn.addEventListener("click", () => showDay(viewDay + 1));
+    paintTitle();
+    render();
+  </script>
+</body>
+</html>
