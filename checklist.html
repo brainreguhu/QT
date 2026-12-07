@@ -458,6 +458,10 @@
     .filter-group--view-mode {
       margin-left: auto;
     }
+    .filter-controls,
+    .filter-checks {
+      display: contents;
+    }
     .filter-label {
       font-size: 15px;
       font-weight: 600;
@@ -707,6 +711,79 @@
       font-size: 13px;
       font-weight: 700;
     }
+
+    @media (max-width: 720px) {
+      main {
+        padding: 12px 10px 28px;
+      }
+      .card {
+        padding: 12px;
+      }
+      .toolbar h1 {
+        font-size: 20px;
+      }
+      .hint {
+        font-size: 13px;
+        line-height: 1.45;
+      }
+      .filter-panel {
+        padding: 12px;
+      }
+      .filter-row {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 10px;
+      }
+      .filter-group,
+      .filter-group--status-start,
+      .filter-group--view-mode {
+        margin-left: 0;
+        width: 100%;
+        display: grid;
+        grid-template-columns: 4.75em minmax(0, 1fr) auto;
+        align-items: start;
+        column-gap: 8px;
+        row-gap: 6px;
+      }
+      .filter-checks {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        width: 100%;
+      }
+      .filter-checks .filter-group {
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+      }
+      .filter-checks .filter-label {
+        white-space: nowrap;
+      }
+      .filter-controls {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        min-width: 0;
+      }
+      .filter-select {
+        width: 100%;
+      }
+      .filter-group--view-mode {
+        grid-template-columns: 1fr;
+        justify-items: start;
+      }
+      .record-list {
+        padding: 8px;
+      }
+      .record-card-row--6 {
+        flex-wrap: wrap;
+        overflow: visible;
+        gap: 10px 16px;
+      }
+      .record-card-row--6 .record-field {
+        flex: 1 1 42%;
+        max-width: 100%;
+      }
+    }
   </style>
 </head>
 <body>
@@ -728,21 +805,26 @@
         <div class="filter-row">
         <div class="filter-group">
           <label for="category-filter" class="filter-label">分類</label>
-          <select id="category-filter" class="filter-select" aria-label="依分類篩選">
-            <option value="">全部</option>
-          </select>
+          <div class="filter-controls">
+            <select id="category-filter" class="filter-select" aria-label="依分類篩選">
+              <option value="">全部</option>
+            </select>
+          </div>
           <button type="button" class="btn filter-clear" id="clear-category-filter">清除</button>
         </div>
         <div class="filter-group">
           <span class="filter-label">廠商</span>
-          <select id="vendor1-filter" class="filter-select" aria-label="依廠商1篩選">
-            <option value="">全部</option>
-          </select>
-          <select id="vendor2-filter" class="filter-select" aria-label="依廠商2篩選" disabled>
-            <option value="">全部</option>
-          </select>
+          <div class="filter-controls">
+            <select id="vendor1-filter" class="filter-select" aria-label="依廠商1篩選">
+              <option value="">全部</option>
+            </select>
+            <select id="vendor2-filter" class="filter-select" aria-label="依廠商2篩選" disabled>
+              <option value="">全部</option>
+            </select>
+          </div>
           <button type="button" class="btn filter-clear" id="clear-vendor-filter">清除</button>
         </div>
+        <div class="filter-checks">
         <div class="filter-group filter-group--status-start">
           <span class="filter-label">隱藏已完成</span>
           <input
@@ -764,19 +846,24 @@
           />
         </div>
         </div>
+        </div>
         <div class="filter-row">
         <div class="filter-group">
           <label for="floor-filter" class="filter-label">樓層</label>
-          <select id="floor-filter" class="filter-select" aria-label="依樓層篩選">
-            <option value="">全部</option>
-          </select>
+          <div class="filter-controls">
+            <select id="floor-filter" class="filter-select" aria-label="依樓層篩選">
+              <option value="">全部</option>
+            </select>
+          </div>
           <button type="button" class="btn filter-clear" id="clear-floor-filter">清除</button>
         </div>
         <div class="filter-group">
           <span class="filter-label">位置</span>
-          <select id="loc1-filter" class="filter-select" aria-label="依位置1篩選"></select>
-          <select id="loc2-filter" class="filter-select" aria-label="依位置2篩選" disabled></select>
-          <select id="loc3-filter" class="filter-select" aria-label="依位置3篩選" disabled></select>
+          <div class="filter-controls">
+            <select id="loc1-filter" class="filter-select" aria-label="依位置1篩選"></select>
+            <select id="loc2-filter" class="filter-select" aria-label="依位置2篩選" disabled></select>
+            <select id="loc3-filter" class="filter-select" aria-label="依位置3篩選" disabled></select>
+          </div>
           <button type="button" class="btn filter-clear" id="clear-location-filter">清除</button>
         </div>
         <div class="filter-group filter-group--view-mode">
@@ -1056,6 +1143,68 @@
         resetFilterSelect(loc2FilterEl, true);
         resetFilterSelect(loc3FilterEl, true);
       }
+      applyFiltersFromQuery();
+    }
+
+    function optionExists(select, value) {
+      return [...select.options].some((option) => option.value === value);
+    }
+
+    function applyFiltersFromQuery() {
+      const params = new URLSearchParams(window.location.search);
+      const cat = (params.get("cat") || "").trim();
+      const vendor1 = (params.get("v1") || "").trim();
+      const vendor2 = (params.get("v2") || "").trim();
+      const floor = (params.get("floor") || "").trim();
+      const loc1 = (params.get("loc1") || "").trim();
+      const loc2 = (params.get("loc2") || "").trim();
+      const loc3 = (params.get("loc3") || "").trim();
+
+      if (cat && optionExists(categoryFilterEl, cat)) categoryFilterEl.value = cat;
+      if (floor && optionExists(floorFilterEl, floor)) floorFilterEl.value = floor;
+      if (vendor1 && Object.prototype.hasOwnProperty.call(vendorTree, vendor1)) {
+        vendor1FilterEl.value = vendor1;
+        const level2 = vendorTree[vendor1] || [];
+        fillFilterSelectWithOptions(vendor2FilterEl, level2, level2.length === 0);
+        if (vendor2 && level2.includes(vendor2)) vendor2FilterEl.value = vendor2;
+      }
+      if (loc1 && locationTree[loc1]) {
+        loc1FilterEl.value = loc1;
+        const level2 = Object.keys(locationTree[loc1] || {});
+        fillFilterSelectWithOptions(loc2FilterEl, level2, level2.length === 0);
+        if (loc2 && Object.prototype.hasOwnProperty.call(locationTree[loc1], loc2)) {
+          loc2FilterEl.value = loc2;
+          const level3 = locationTree[loc1][loc2] || [];
+          fillFilterSelectWithOptions(loc3FilterEl, level3, level3.length === 0);
+          if (loc3 && level3.includes(loc3)) loc3FilterEl.value = loc3;
+        }
+      }
+      doneFilterCheckEl.checked = params.get("done") === "1";
+      reviewFilterCheckEl.checked = params.get("review") === "1";
+      const view = params.get("view");
+      if (view === "list" || view === "card") setViewMode(view);
+    }
+
+    function syncFiltersToUrl() {
+      const params = new URLSearchParams();
+      params.set("zone", WORK_ZONE_VALUE);
+      const put = (key, value) => {
+        const text = String(value || "").trim();
+        if (text) params.set(key, text);
+      };
+      put("cat", categoryFilterEl.value);
+      put("v1", vendor1FilterEl.value);
+      put("v2", vendor2FilterEl.value);
+      put("floor", floorFilterEl.value);
+      put("loc1", loc1FilterEl.value);
+      put("loc2", loc2FilterEl.value);
+      put("loc3", loc3FilterEl.value);
+      if (doneFilterCheckEl.checked) params.set("done", "1");
+      if (reviewFilterCheckEl.checked) params.set("review", "1");
+      params.set("view", viewMode === "list" ? "list" : "card");
+      const next = `${window.location.pathname}?${params.toString()}${window.location.hash}`;
+      const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+      if (next !== current) history.replaceState(null, "", next);
     }
 
     applyCheckMenus();
@@ -1549,6 +1698,14 @@
       const fields = container.querySelectorAll(
         ".record-card-row--6 .record-field:not(.record-field--spacer)"
       );
+      if (window.matchMedia("(max-width: 720px)").matches) {
+        fields.forEach((el) => {
+          el.style.width = "";
+          el.style.minWidth = "";
+          el.style.flex = "";
+        });
+        return;
+      }
       fields.forEach((el) => {
         el.style.width = "auto";
         el.style.minWidth = "0";
@@ -1580,6 +1737,7 @@
     }
 
     function renderFilteredTable() {
+      syncFiltersToUrl();
       recordsListEl.innerHTML = "";
 
       if (!recordsCache || recordsCache.length === 0) {
@@ -1661,7 +1819,8 @@
 
       const { data: authData } = await supabase.auth.getUser();
       if (!authData?.user) {
-        window.location.href = "./login.html";
+        const next = `${window.location.pathname.split("/").pop() || "checklist.html"}${window.location.search}`;
+        window.location.href = `./login.html?next=${encodeURIComponent(next)}`;
         return;
       }
 
@@ -1800,6 +1959,9 @@
     });
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "visible") void pullSharedMenus();
+    });
+    window.addEventListener("resize", () => {
+      if (viewMode === "card") widenTopRowFields();
     });
 
     loadRecords();
