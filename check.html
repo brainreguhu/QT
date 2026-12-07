@@ -1351,7 +1351,7 @@
         </div>
       </div>
     </div>
-    <input type="file" id="photo-camera" class="visually-hidden-file" accept="image/*,.heic,.heif" capture="environment" tabindex="-1" aria-hidden="true" />
+    <input type="file" id="photo-camera" class="visually-hidden-file" accept="image/*" capture="environment" tabindex="-1" aria-hidden="true" />
     <input type="file" id="photo-gallery" class="visually-hidden-file" accept="image/*,.heic,.heif" multiple tabindex="-1" aria-hidden="true" />
       </div>
     <section class="query-card page-layout-query" aria-label="查詢缺失卡片">
@@ -2713,9 +2713,9 @@
         .join(" ");
     }
 
-    photoCameraBtn?.addEventListener("click", (e) => {
-      e.preventDefault();
-      openPhotoPicker(photoCameraInput);
+    photoCameraBtn?.addEventListener("click", () => {
+      if (!photoCameraInput || photoCameraBtn.disabled) return;
+      photoCameraInput.click();
     });
     photoGalleryBtn?.addEventListener("click", (e) => {
       e.preventDefault();
