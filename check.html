@@ -1214,6 +1214,10 @@
       <div>
         <label for="description" class="section-title">說明</label>
         <textarea id="description" name="description" placeholder="請輸入說明..." required></textarea>
+        <label for="common-defect" class="section-title">常用缺失</label>
+        <select id="common-defect" disabled>
+          <option value="" disabled selected>請先選擇廠商2</option>
+        </select>
       </div>
       <div>
         <label for="category" class="section-title">分類</label>
@@ -2160,6 +2164,8 @@
     const clearVendor2Btn = document.getElementById("clear-vendor2-btn");
     const clearCategoryBtn = document.getElementById("clear-category-btn");
     const descriptionEl = document.getElementById("description");
+    const commonDefectSelect = document.getElementById("common-defect");
+    const commonDescCounts = new Map();
     const photoCameraInput = document.getElementById("photo-camera");
     const photoGalleryInput = document.getElementById("photo-gallery");
     const photoCameraBtn = document.getElementById("photo-camera-btn");
@@ -2715,6 +2721,67 @@
     function getWorkZoneTag() {
       return getWorkZoneDisplayValue();
     }
+    function rememberDescription(vendor2, description) {
+      const vendor = String(vendor2 || "").trim();
+      const text = String(description || "").trim();
+      if (!vendor || !text) return;
+      let bucket = commonDescCounts.get(vendor);
+      if (!bucket) {
+        bucket = new Map();
+        commonDescCounts.set(vendor, bucket);
+      }
+      bucket.set(text, (bucket.get(text) || 0) + 1);
+    }
+    function topCommonDescriptions(vendor2) {
+      const bucket = commonDescCounts.get(String(vendor2 || "").trim());
+      if (!bucket) return [];
+      return [...bucket.entries()]
+        .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "zh-Hant"))
+        .slice(0, 10)
+        .map(([text]) => text);
+    }
+    function refreshCommonDefectSelect() {
+      const vendor2 = vendor2Select.value.trim();
+      const placeholder = document.createElement("option");
+      placeholder.value = "";
+      placeholder.disabled = true;
+      placeholder.selected = true;
+      commonDefectSelect.innerHTML = "";
+      if (!vendor2) {
+        placeholder.textContent = "請先選擇廠商2";
+        commonDefectSelect.appendChild(placeholder);
+        commonDefectSelect.disabled = true;
+        return;
+      }
+      const options = topCommonDescriptions(vendor2);
+      placeholder.textContent = options.length ? "請選擇" : "此廠商尚無常用缺失";
+      commonDefectSelect.appendChild(placeholder);
+      for (const text of options) {
+        const option = document.createElement("option");
+        option.value = text;
+        option.textContent = text;
+        commonDefectSelect.appendChild(option);
+      }
+      commonDefectSelect.disabled = options.length === 0;
+    }
+    async function loadCommonDescriptions() {
+      const pageSize = 1000;
+      commonDescCounts.clear();
+      for (let from = 0; from < 20000; from += pageSize) {
+        const { data, error } = await supabase
+          .from("records")
+          .select("廠商2, 說明")
+          .eq("工區", WORK_ZONE_VALUE)
+          .range(from, from + pageSize - 1);
+        if (error) {
+          console.error("讀取常用缺失失敗", error);
+          break;
+        }
+        for (const row of data || []) rememberDescription(row["廠商2"], row["說明"]);
+        if (!data || data.length < pageSize) break;
+      }
+      refreshCommonDefectSelect();
+    }
     function syncWorkZoneHiddenInput() {
       const hidden = document.getElementById("work-zone");
       if (hidden) hidden.value = getWorkZoneDisplayValue();
@@ -2743,9 +2810,20 @@
       const level2 = VENDOR_TREE[vendor1Select.value] || [];
       fillSelectFromList(vendor2Select, level2, "請選擇");
       vendor2Select.disabled = level2.length === 0;
+      refreshCommonDefectSelect();
+    });
+    vendor2Select.addEventListener("change", () => {
+      refreshCommonDefectSelect();
     });
     clearVendor2Btn.addEventListener("click", () => {
       vendor2Select.selectedIndex = 0;
+      refreshCommonDefectSelect();
+    });
+    commonDefectSelect.addEventListener("change", () => {
+      const text = commonDefectSelect.value;
+      if (!text) return;
+      descriptionEl.value = text;
+      commonDefectSelect.selectedIndex = 0;
     });
     clearCategoryBtn.addEventListener("click", () => {
       categorySelect.selectedIndex = 0;
@@ -2762,6 +2840,7 @@
       form.removeAttribute("inert");
       authStatusEl.classList.add("hidden");
       await syncSharedMenus();
+      void loadCommonDescriptions();
     })();
 
     const CHECK_MENUS_TABLE = "check_menus";
@@ -3031,8 +3110,9 @@
       }
 
       setStatus("已成功儲存。", "success");
+      rememberDescription(vendor2, description);
+      refreshCommonDefectSelect();
       descriptionEl.value = "";
-      categorySelect.selectedIndex = 0;
       clearPhotoInputs();
       serialInput.value = generateSerialNumber();
     });
