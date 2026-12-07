@@ -888,6 +888,75 @@
       flex-shrink: 0;
       min-width: 2em;
     }
+    #description,
+    #common-defect,
+    #common-defect:disabled {
+      background: #2a3c52;
+      color: var(--text);
+      opacity: 1;
+    }
+    .submit-preview[hidden] { display: none; }
+    .submit-preview {
+      position: fixed;
+      inset: 0;
+      z-index: 140;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px 16px;
+    }
+    .submit-preview-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.55);
+    }
+    .submit-preview-card {
+      position: relative;
+      width: min(92vw, 320px);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: var(--panel);
+      padding: 14px 14px 12px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45);
+    }
+    .submit-preview-body {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 14px;
+    }
+    .submit-preview-line {
+      margin: 0;
+      color: #fff;
+      font-size: 16px;
+      font-weight: 700;
+      line-height: 1.45;
+      word-break: break-word;
+    }
+    .submit-preview-actions {
+      display: flex;
+      gap: 8px;
+    }
+    .submit-preview-actions button {
+      flex: 1 1 0;
+      padding: 11px 12px;
+      border-radius: 10px;
+      border: 1px solid transparent;
+      color: #fff;
+      font-size: 16px;
+      font-weight: 700;
+      font-family: inherit;
+      cursor: pointer;
+    }
+    .submit-preview-ok {
+      background: var(--accent);
+    }
+    .submit-preview-ok:hover { background: var(--accent-hover); }
+    .submit-preview-back {
+      background: var(--btn-secondary-bg);
+      border-color: var(--border);
+    }
+    .submit-preview-back:hover { background: var(--btn-secondary-hover); }
     #submit-btn {
       margin-top: 14px;
     }
@@ -1246,6 +1315,16 @@
       <button type="submit" id="submit-btn">送出至 Supabase</button>
       <p id="status" role="status" aria-live="polite"></p>
     </form>
+    <div id="submit-preview" class="submit-preview" hidden aria-hidden="true">
+      <div class="submit-preview-backdrop"></div>
+      <div class="submit-preview-card" role="dialog" aria-modal="true" aria-label="送出確認">
+        <div id="submit-preview-body" class="submit-preview-body"></div>
+        <div class="submit-preview-actions">
+          <button type="button" id="submit-preview-ok" class="submit-preview-ok">確認</button>
+          <button type="button" id="submit-preview-back" class="submit-preview-back">返回</button>
+        </div>
+      </div>
+    </div>
     <input type="file" id="photo-camera" class="visually-hidden-file" accept="image/*,.heic,.heif" capture="environment" tabindex="-1" aria-hidden="true" />
     <input type="file" id="photo-gallery" class="visually-hidden-file" accept="image/*,.heic,.heif" multiple tabindex="-1" aria-hidden="true" />
       </div>
@@ -2174,6 +2253,11 @@
     const photoSelectedCountEl = document.getElementById("photo-selected-count");
     const photoPendingEmptyEl = document.getElementById("photo-pending-empty");
     const submitBtn = document.getElementById("submit-btn");
+    const submitPreviewEl = document.getElementById("submit-preview");
+    const submitPreviewBodyEl = document.getElementById("submit-preview-body");
+    const submitPreviewOkBtn = document.getElementById("submit-preview-ok");
+    const submitPreviewBackBtn = document.getElementById("submit-preview-back");
+    let pendingSubmit = null;
     const statusEl = document.getElementById("status");
     const authStatusEl = document.getElementById("auth-status");
     const queryMissingBtn = document.getElementById("query-missing-btn");
@@ -3007,6 +3091,35 @@
       if (target instanceof HTMLElement && target.classList.contains("photo-modal-backdrop")) closePhotoModal();
     });
 
+    function previewLine(label, value) {
+      const line = document.createElement("p");
+      line.className = "submit-preview-line";
+      line.textContent = `${label}　${value || "（無）"}`;
+      return line;
+    }
+
+    function openSubmitPreview(snapshot) {
+      pendingSubmit = snapshot;
+      submitPreviewBodyEl.replaceChildren(
+        previewLine("位置1", snapshot.loc1),
+        previewLine("位置2", snapshot.loc2),
+        previewLine("位置3", snapshot.loc3),
+        previewLine("廠商1", snapshot.vendor1),
+        previewLine("廠商2", snapshot.vendor2),
+        previewLine("說明", snapshot.description),
+        previewLine("分類", snapshot.category)
+      );
+      submitPreviewEl.hidden = false;
+      submitPreviewEl.setAttribute("aria-hidden", "false");
+      submitPreviewOkBtn.focus();
+    }
+
+    function closeSubmitPreview() {
+      pendingSubmit = null;
+      submitPreviewEl.hidden = true;
+      submitPreviewEl.setAttribute("aria-hidden", "true");
+    }
+
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
       const {
@@ -3020,7 +3133,6 @@
 
       const workZone = getWorkZoneTag();
       const serial = generateSerialNumber();
-      serialInput.value = serial;
       const floor = getFloorValue();
       const category = categorySelect.value.trim();
       const { loc1, loc2, loc3 } = getLocationValues();
@@ -3037,6 +3149,65 @@
         setStatus("請至少拍照或選擇一張照片。", "error");
         return;
       }
+
+      setStatus("", "");
+      openSubmitPreview({
+        workZone,
+        serial,
+        floor,
+        category,
+        loc1,
+        loc2,
+        loc3,
+        vendor1,
+        vendor2,
+        description,
+        photoFiles
+      });
+    });
+
+    submitPreviewBackBtn.addEventListener("click", () => {
+      closeSubmitPreview();
+    });
+    submitPreviewEl.addEventListener("click", (e) => {
+      if (e.target instanceof HTMLElement && e.target.classList.contains("submit-preview-backdrop")) {
+        closeSubmitPreview();
+      }
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && submitPreviewEl && !submitPreviewEl.hidden) closeSubmitPreview();
+    });
+    submitPreviewOkBtn.addEventListener("click", async () => {
+      const snapshot = pendingSubmit;
+      if (!snapshot) return;
+      closeSubmitPreview();
+      await saveSubmittedRecord(snapshot);
+    });
+
+    async function saveSubmittedRecord(snapshot) {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      if (!session) {
+        setStatus("請先登入。", "error");
+        redirectToLogin();
+        return;
+      }
+
+      const {
+        workZone,
+        serial,
+        floor,
+        category,
+        loc1,
+        loc2,
+        loc3,
+        vendor1,
+        vendor2,
+        description,
+        photoFiles
+      } = snapshot;
+      serialInput.value = serial;
 
       submitBtn.disabled = true;
       const uploadedUrls = [];
@@ -3115,7 +3286,7 @@
       descriptionEl.value = "";
       clearPhotoInputs();
       serialInput.value = generateSerialNumber();
-    });
+    }
   </script>
 </body>
 </html>
