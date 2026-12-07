@@ -891,7 +891,7 @@
     #description,
     #common-defect,
     #common-defect:disabled {
-      background: #2a3c52;
+      background: #1f262e;
       color: var(--text);
       opacity: 1;
     }
@@ -932,6 +932,10 @@
       font-weight: 700;
       line-height: 1.45;
       word-break: break-word;
+    }
+    .submit-preview-line--accent {
+      color: #ffb020;
+      font-size: 18px;
     }
     .submit-preview-actions {
       display: flex;
@@ -3091,9 +3095,9 @@
       if (target instanceof HTMLElement && target.classList.contains("photo-modal-backdrop")) closePhotoModal();
     });
 
-    function previewLine(label, value) {
+    function previewLine(label, value, accent) {
       const line = document.createElement("p");
-      line.className = "submit-preview-line";
+      line.className = accent ? "submit-preview-line submit-preview-line--accent" : "submit-preview-line";
       line.textContent = `${label}　${value || "（無）"}`;
       return line;
     }
@@ -3102,11 +3106,11 @@
       pendingSubmit = snapshot;
       submitPreviewBodyEl.replaceChildren(
         previewLine("位置1", snapshot.loc1),
-        previewLine("位置2", snapshot.loc2),
-        previewLine("位置3", snapshot.loc3),
+        previewLine("位置2", snapshot.loc2, true),
+        previewLine("位置3", snapshot.loc3, true),
         previewLine("廠商1", snapshot.vendor1),
-        previewLine("廠商2", snapshot.vendor2),
-        previewLine("說明", snapshot.description),
+        previewLine("廠商2", snapshot.vendor2, true),
+        previewLine("說明", snapshot.description, true),
         previewLine("分類", snapshot.category)
       );
       submitPreviewEl.hidden = false;
