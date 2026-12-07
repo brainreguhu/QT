@@ -894,7 +894,7 @@
 
   <script type="module">
     import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
-    import { menusForZone, floorStorageKey, locationStorageKey } from "./check-menus.js";
+    import { menusForZone, floorStorageKey, locationStorageKey, vendorStorageKey } from "./check-menus.js";
 
     function getWorkZoneFromUrl() {
       const params = new URLSearchParams(window.location.search);
@@ -1100,12 +1100,16 @@
       if (error || !Array.isArray(data)) return;
       const remote = {};
       for (const row of data) {
-        if (row.menu_key !== "floor" && row.menu_key !== "location") continue;
-        if (!row.config || !Array.isArray(row.config.items) || !row.config.items.length) continue;
-        remote[row.menu_key] = row.config;
         const storageKey = row.menu_key === "floor"
           ? floorStorageKey(WORK_ZONE_VALUE)
-          : locationStorageKey(WORK_ZONE_VALUE);
+          : row.menu_key === "location"
+            ? locationStorageKey(WORK_ZONE_VALUE)
+            : row.menu_key === "vendor"
+              ? vendorStorageKey(WORK_ZONE_VALUE)
+              : "";
+        if (!storageKey) continue;
+        if (!row.config || !Array.isArray(row.config.items) || !row.config.items.length) continue;
+        remote[row.menu_key] = row.config;
         try {
           localStorage.setItem(storageKey, JSON.stringify(row.config));
         } catch (_) {}
@@ -1953,7 +1957,8 @@
     window.addEventListener("storage", (e) => {
       const floorKey = floorStorageKey(WORK_ZONE_VALUE);
       const locationKey = locationStorageKey(WORK_ZONE_VALUE);
-      if (e.key !== floorKey && e.key !== locationKey) return;
+      const vendorKey = vendorStorageKey(WORK_ZONE_VALUE);
+      if (e.key !== floorKey && e.key !== locationKey && e.key !== vendorKey) return;
       applyCheckMenus();
       if (recordsCache) renderFilteredTable();
     });

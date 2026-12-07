@@ -283,6 +283,9 @@
     .vendor-row > .select-reset-btn {
       flex: 0 0 auto;
     }
+    .vendor-cascade-store {
+      display: none;
+    }
     .select-reset-btn {
       flex: 0 0 auto;
       border: 1px solid var(--border);
@@ -1282,7 +1285,15 @@
       </div>
 
       <div>
-        <p class="section-title">廠商</p>
+        <div class="location-section-head">
+          <p class="section-title">廠商</p>
+          <button type="button" class="location-gear-btn" id="vendorGearBtn" aria-label="設定廠商選單">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="3"></circle>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+            </svg>
+          </button>
+        </div>
         <div class="vendor-row">
           <select id="vendor1" name="vendor1" required>
             <option value="" disabled selected>請選擇</option>
@@ -1292,6 +1303,7 @@
           </select>
           <button type="button" id="clear-vendor2-btn" class="select-reset-btn">清除</button>
         </div>
+        <div id="vendorCascade" class="vendor-cascade-store" hidden></div>
       </div>
 
       <div>
@@ -1474,6 +1486,60 @@
     </div>
   </div>
 
+  <div class="loc-cascade-overlay" id="vendorCascadeOverlay" aria-hidden="true">
+    <div class="loc-cascade-modal" role="dialog" aria-labelledby="vendorCascadeModalTitle">
+      <div class="loc-cascade-modal-header">
+        <h2 id="vendorCascadeModalTitle">設定廠商選單</h2>
+        <button type="button" class="loc-cascade-close-btn" id="vendorCascadeCloseBtn" aria-label="關閉">&times;</button>
+      </div>
+      <div class="loc-cascade-modal-body">
+        <p class="loc-cascade-modal-desc">編輯樹狀選項：「⊕」新增子項目，「＋」新增同層項目，「×」刪除節點及其子項。</p>
+        <div class="loc-cascade-settings-stack">
+          <div class="loc-cascade-depth-setting">
+            <label for="vendorLayerCountInput">
+              <span>層數</span>
+              <input type="number" id="vendorLayerCountInput" min="1" max="8" step="1" value="2">
+            </label>
+            <span class="loc-cascade-setting-hint">可設定 1～8 層。</span>
+          </div>
+          <div class="loc-cascade-label-position-setting">
+            <span class="loc-cascade-label-position-title">標籤位置</span>
+            <div class="loc-cascade-label-position-options">
+              <label class="loc-cascade-label-position-option">
+                <input type="radio" name="vendorLabelPosition" value="left" checked>
+                選單左側
+              </label>
+              <label class="loc-cascade-label-position-option">
+                <input type="radio" name="vendorLabelPosition" value="top">
+                選單上方
+              </label>
+            </div>
+            <label class="loc-cascade-label-size-field" for="vendorLabelFontSizeInput">
+              <span>標籤文字大小</span>
+              <input type="number" id="vendorLabelFontSizeInput" min="10" max="28" step="1" value="13">
+              <span class="loc-cascade-setting-hint">px</span>
+            </label>
+          </div>
+          <div class="loc-cascade-level-labels" id="vendorLevelLabels"></div>
+        </div>
+        <div class="loc-cascade-tree-editor" id="vendorTreeEditor"></div>
+        <textarea class="loc-cascade-json-area" id="vendorJsonArea" spellcheck="false" aria-label="JSON 匯入匯出"></textarea>
+      </div>
+      <div class="loc-cascade-modal-actions">
+        <button type="button" class="loc-cascade-add-root-btn" id="vendorAddRootBtn">新增根項目</button>
+        <button type="button" class="loc-cascade-import-btn" id="vendorToggleJsonBtn">JSON 匯入/匯出</button>
+        <button type="button" class="loc-cascade-save-btn" id="vendorSaveBtn">儲存</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="loc-cascade-confirm-overlay" id="vendorConfirmOverlay" aria-hidden="true">
+    <div class="loc-cascade-confirm-card" role="dialog" aria-modal="true" aria-label="刪除確認">
+      <button type="button" class="loc-cascade-confirm-ok-btn" id="vendorConfirmOkBtn">確定</button>
+      <button type="button" class="loc-cascade-confirm-cancel-btn" id="vendorConfirmCancelBtn">取消</button>
+    </div>
+  </div>
+
   <!-- 樓層／位置級聯選單（內嵌，避免部署漏傳 check-location-cascade.js） -->
   <script>
 (function (global) {
@@ -1570,6 +1636,31 @@
     return (list || []).map(function (label) {
       return { label: String(label), children: [] };
     });
+  }
+
+  function vendorTreeToCascadeItems(tree) {
+    return Object.keys(tree || {}).map(function (key1) {
+      var raw = tree[key1];
+      var labels = Array.isArray(raw) ? raw : Object.keys(raw || {});
+      return {
+        label: key1,
+        children: labels.map(function (label2) {
+          return { label: String(label2), children: [] };
+        }),
+      };
+    });
+  }
+
+  function createDefaultVendorConfig(tree, overrides) {
+    var config = {
+      layerCount: 2,
+      labelPosition: "left",
+      labelFontSize: 13,
+      levelLabels: ["廠商1", "廠商2"],
+      levelLabelVisible: [true, true],
+      items: vendorTreeToCascadeItems(tree),
+    };
+    return Object.assign(config, overrides || {});
   }
 
   function createDefaultFloorConfig(options, overrides) {
@@ -2182,6 +2273,7 @@
   global.CheckLocationCascade = CheckLocationCascade;
   global.createDefaultLocationConfig = createDefaultLocationConfig;
   global.createDefaultFloorConfig = createDefaultFloorConfig;
+  global.createDefaultVendorConfig = createDefaultVendorConfig;
   global.CHECK_LOCATION_STORAGE_KEY = CHECK_LOCATION_STORAGE_KEY;
   global.CHECK_FLOOR_STORAGE_KEY = CHECK_FLOOR_STORAGE_KEY;
 })(window);
@@ -2195,6 +2287,7 @@
       VENDOR_TREE,
       floorStorageKey,
       locationStorageKey,
+      vendorStorageKey,
     } from "./check-menus.js";
 
     function getWorkZoneFromUrl() {
@@ -2243,6 +2336,7 @@
 
     const FLOOR_STORAGE_KEY = floorStorageKey(WORK_ZONE_VALUE);
     const LOCATION_STORAGE_KEY = locationStorageKey(WORK_ZONE_VALUE);
+    const VENDOR_STORAGE_KEY = vendorStorageKey(WORK_ZONE_VALUE);
 
     const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
     const LOGIN_URL = `./login.html?next=${encodeURIComponent(CURRENT_CHECK_PAGE)}`;
@@ -2309,6 +2403,7 @@
     }
     let locationPicker = null;
     let floorPicker = null;
+    let vendorPicker = null;
     if (!window.CheckLocationCascade || !window.createDefaultFloorConfig || !window.createDefaultLocationConfig) {
       console.error("樓層／位置級聯選單腳本未載入（CheckLocationCascade 不存在）");
       if (floorCascadeEl) {
@@ -2380,6 +2475,35 @@
         if (locationCascadeEl) {
           locationCascadeEl.textContent = "位置選單載入失敗，請重新整理頁面。";
         }
+      }
+      try {
+        const vendorCascadeEl = document.getElementById("vendorCascade");
+        if (vendorCascadeEl && window.createDefaultVendorConfig) {
+          vendorPicker = new window.CheckLocationCascade({
+            container: vendorCascadeEl,
+            storageKey: VENDOR_STORAGE_KEY,
+            labelPositionRadioName: "vendorLabelPosition",
+            fallbackConfig: window.createDefaultVendorConfig(VENDOR_TREE),
+            editor: {
+              gearBtn: document.getElementById("vendorGearBtn"),
+              overlay: document.getElementById("vendorCascadeOverlay"),
+              closeBtn: document.getElementById("vendorCascadeCloseBtn"),
+              layerCountInput: document.getElementById("vendorLayerCountInput"),
+              labelFontSizeInput: document.getElementById("vendorLabelFontSizeInput"),
+              levelLabels: document.getElementById("vendorLevelLabels"),
+              treeEditor: document.getElementById("vendorTreeEditor"),
+              jsonArea: document.getElementById("vendorJsonArea"),
+              addRootBtn: document.getElementById("vendorAddRootBtn"),
+              toggleJsonBtn: document.getElementById("vendorToggleJsonBtn"),
+              saveBtn: document.getElementById("vendorSaveBtn"),
+              confirmOverlay: document.getElementById("vendorConfirmOverlay"),
+              confirmOkBtn: document.getElementById("vendorConfirmOkBtn"),
+              confirmCancelBtn: document.getElementById("vendorConfirmCancelBtn"),
+            },
+          });
+        }
+      } catch (err) {
+        console.error("廠商選單初始化失敗：", err);
       }
     }
 
@@ -2897,15 +3021,44 @@
       return `${tag}-${yy}${mm}${dd}-${rnd3}${letter()}${letter()}`;
     }
 
+    function getVendorTree() {
+      if (!vendorPicker || !Array.isArray(vendorPicker.config?.items)) return VENDOR_TREE;
+      const tree = {};
+      for (const node of vendorPicker.config.items) {
+        const name = String(node?.label ?? "").trim();
+        if (!name) continue;
+        tree[name] = (node.children || [])
+          .map((child) => String(child?.label ?? "").trim())
+          .filter(Boolean);
+      }
+      return tree;
+    }
+
+    function applyVendorSelects() {
+      const tree = getVendorTree();
+      const prev1 = vendor1Select.value;
+      const prev2 = vendor2Select.value;
+      fillSelectFromList(vendor1Select, Object.keys(tree), "請選擇");
+      if (prev1 && Object.prototype.hasOwnProperty.call(tree, prev1)) {
+        vendor1Select.value = prev1;
+        const level2 = tree[prev1] || [];
+        fillSelectFromList(vendor2Select, level2, "請選擇");
+        vendor2Select.disabled = level2.length === 0;
+        if (prev2 && level2.includes(prev2)) vendor2Select.value = prev2;
+      } else {
+        resetSelect(vendor2Select, "-");
+        vendor2Select.disabled = true;
+      }
+      refreshCommonDefectSelect();
+    }
+
     fillSelect(categorySelect, CATEGORY_OPTIONS);
-    fillSelectFromList(vendor1Select, Object.keys(VENDOR_TREE), "請選擇");
-    resetSelect(vendor2Select, "-"); //請先選擇廠商1
-    vendor2Select.disabled = true;
+    applyVendorSelects();
     syncWorkZoneHiddenInput();
     serialInput.value = generateSerialNumber();
 
     vendor1Select.addEventListener("change", () => {
-      const level2 = VENDOR_TREE[vendor1Select.value] || [];
+      const level2 = getVendorTree()[vendor1Select.value] || [];
       fillSelectFromList(vendor2Select, level2, "請選擇");
       vendor2Select.disabled = level2.length === 0;
       refreshCommonDefectSelect();
@@ -2989,7 +3142,8 @@
       for (const row of data || []) remote[row.menu_key] = row.config;
       const pairs = [
         ["floor", floorPicker, FLOOR_STORAGE_KEY],
-        ["location", locationPicker, LOCATION_STORAGE_KEY]
+        ["location", locationPicker, LOCATION_STORAGE_KEY],
+        ["vendor", vendorPicker, VENDOR_STORAGE_KEY]
       ];
       for (const [menuKey, picker, storageKey] of pairs) {
         if (!picker) continue;
@@ -3006,9 +3160,20 @@
 
     if (floorPicker) floorPicker.onPersist = (config) => { void saveSharedMenu("floor", config, false); };
     if (locationPicker) locationPicker.onPersist = (config) => { void saveSharedMenu("location", config, false); };
+    if (vendorPicker) {
+      const replaceVendorConfig = vendorPicker.replaceConfig.bind(vendorPicker);
+      vendorPicker.replaceConfig = (raw) => {
+        replaceVendorConfig(raw);
+        applyVendorSelects();
+      };
+      vendorPicker.onPersist = (config) => {
+        applyVendorSelects();
+        void saveSharedMenu("vendor", config, false);
+      };
+    }
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState !== "visible") return;
-      const editing = ["floorCascadeOverlay", "locationCascadeOverlay"].some((id) =>
+      const editing = ["floorCascadeOverlay", "locationCascadeOverlay", "vendorCascadeOverlay"].some((id) =>
         document.getElementById(id)?.classList.contains("open")
       );
       if (!editing) void syncSharedMenus();
@@ -3127,7 +3292,8 @@
         previewLine("廠商1", snapshot.vendor1),
         previewLine("廠商2", snapshot.vendor2, true),
         previewLine("說明", snapshot.description, true),
-        previewLine("分類", snapshot.category)
+        previewLine("分類", snapshot.category),
+        previewLine("樓層", snapshot.floor)
       );
       submitPreviewEl.hidden = false;
       submitPreviewEl.setAttribute("aria-hidden", "false");

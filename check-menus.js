@@ -66,6 +66,10 @@ export function locationStorageKey(zone) {
   return `check-location-cascade-config-${zone}`;
 }
 
+export function vendorStorageKey(zone) {
+  return `check-vendor-cascade-config-${zone}`;
+}
+
 function loadCascadeConfig(storageKey) {
   try {
     const raw = localStorage.getItem(storageKey);
@@ -123,6 +127,21 @@ function cascadeItemsToLocationTree(items, layerCount) {
   return tree;
 }
 
+function cascadeItemsToVendorTree(items) {
+  const tree = {};
+  for (const n1 of items || []) {
+    const group = String(n1 && n1.label != null ? n1.label : "").trim();
+    if (!group) continue;
+    const options = [];
+    for (const n2 of n1.children || []) {
+      const name = String(n2 && n2.label != null ? n2.label : "").trim();
+      if (name) options.push(name);
+    }
+    tree[group] = options;
+  }
+  return tree;
+}
+
 function vendorGroupsFromTree(tree) {
   return Object.keys(tree || {}).map((group) => ({
     group,
@@ -141,13 +160,15 @@ export function menusForZone(zone, remote) {
   const shared = remote || {};
   const floorSaved = isCascadeConfig(shared.floor) ? shared.floor : loadCascadeConfig(floorStorageKey(zone));
   const locationSaved = isCascadeConfig(shared.location) ? shared.location : loadCascadeConfig(locationStorageKey(zone));
+  const vendorSaved = isCascadeConfig(shared.vendor) ? shared.vendor : loadCascadeConfig(vendorStorageKey(zone));
+  const vendorTree = vendorSaved ? cascadeItemsToVendorTree(vendorSaved.items) : VENDOR_TREE;
   const floors = floorSaved ? flattenFloorOptions(floorSaved.items, floorSaved.layerCount) : FLOOR_OPTIONS.slice();
   const locationTree = locationSaved
     ? cascadeItemsToLocationTree(locationSaved.items, locationSaved.layerCount)
     : LOCATION_TREE;
   return {
     categories: CATEGORY_OPTIONS.slice(),
-    vendorGroups: vendorGroupsFromTree(VENDOR_TREE),
+    vendorGroups: vendorGroupsFromTree(vendorTree),
     floors: floors.length ? floors : FLOOR_OPTIONS.slice(),
     locationTree: Object.keys(locationTree).length ? locationTree : LOCATION_TREE,
   };
