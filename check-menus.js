@@ -132,10 +132,15 @@ function vendorGroupsFromTree(tree) {
   })).filter((group) => group.options.length > 0);
 }
 
-/** 該工區 check.html 實際使用的選單：有儲存過樓層／位置就用儲存內容，否則用預設。 */
-export function menusForZone(zone) {
-  const floorSaved = loadCascadeConfig(floorStorageKey(zone));
-  const locationSaved = loadCascadeConfig(locationStorageKey(zone));
+function isCascadeConfig(value) {
+  return !!(value && typeof value === "object" && Array.isArray(value.items) && value.items.length);
+}
+
+/** 該工區 check.html 實際使用的選單。remote 為共用資料庫內容，否則用這台裝置存過的選單。 */
+export function menusForZone(zone, remote) {
+  const shared = remote || {};
+  const floorSaved = isCascadeConfig(shared.floor) ? shared.floor : loadCascadeConfig(floorStorageKey(zone));
+  const locationSaved = isCascadeConfig(shared.location) ? shared.location : loadCascadeConfig(locationStorageKey(zone));
   const floors = floorSaved ? flattenFloorOptions(floorSaved.items, floorSaved.layerCount) : FLOOR_OPTIONS.slice();
   const locationTree = locationSaved
     ? cascadeItemsToLocationTree(locationSaved.items, locationSaved.layerCount)

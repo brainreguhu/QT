@@ -830,6 +830,7 @@
 
     /** 目前工區的位置選單，與 check.html 同一份（含該工區已儲存的調整） */
     let locationTree = {};
+    let sharedMenuConfigs = null;
 
     /** 合併欄：多個 DB 欄位 → 一個表頭 */
     const MERGE_LOCATION = ["位置1", "位置2", "位置3"];
@@ -1003,8 +1004,32 @@
       }
     }
 
+    async function pullSharedMenus() {
+      const { data, error } = await supabase
+        .from("check_menus")
+        .select("menu_key, config")
+        .eq("zone", WORK_ZONE_VALUE);
+      if (error || !Array.isArray(data)) return;
+      const remote = {};
+      for (const row of data) {
+        if (row.menu_key !== "floor" && row.menu_key !== "location") continue;
+        if (!row.config || !Array.isArray(row.config.items) || !row.config.items.length) continue;
+        remote[row.menu_key] = row.config;
+        const storageKey = row.menu_key === "floor"
+          ? floorStorageKey(WORK_ZONE_VALUE)
+          : locationStorageKey(WORK_ZONE_VALUE);
+        try {
+          localStorage.setItem(storageKey, JSON.stringify(row.config));
+        } catch (_) {}
+      }
+      if (Object.keys(remote).length) {
+        sharedMenuConfigs = remote;
+        applyCheckMenus();
+      }
+    }
+
     function applyCheckMenus() {
-      const menus = menusForZone(WORK_ZONE_VALUE);
+      const menus = menusForZone(WORK_ZONE_VALUE, sharedMenuConfigs);
       locationTree = menus.locationTree;
       preserveFilterSelect(categoryFilterEl, menus.categories, false);
       fillVendorFilter(vendor2FilterEl, menus.vendorGroups);
@@ -1629,6 +1654,7 @@
       }
 
       recordsCache = sortRowsStable(data || []);
+      await pullSharedMenus();
       renderFilteredTable();
     }
 
@@ -1751,6 +1777,9 @@
       if (e.key !== floorKey && e.key !== locationKey) return;
       applyCheckMenus();
       if (recordsCache) renderFilteredTable();
+    });
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") void pullSharedMenus();
     });
 
     loadRecords();
