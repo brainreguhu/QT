@@ -1541,6 +1541,7 @@
     this.labelPositionRadioName = options.labelPositionRadioName || "locLabelPosition";
     this.fallbackConfig = cloneConfig(options.fallbackConfig);
     this.editor = options.editor || {};
+    this.onPersist = options.onPersist || null;
     this.config = loadConfig(this.storageKey, this.fallbackConfig);
     this.selections = [];
     this.confirmResolve = null;
@@ -1688,7 +1689,16 @@
   };
 
   CheckLocationCascade.prototype.persistConfig = function () {
+    var snapshot = JSON.parse(JSON.stringify(this.config));
+    localStorage.setItem(this.storageKey, JSON.stringify(snapshot));
+    if (typeof this.onPersist === "function") this.onPersist(snapshot);
+  };
+
+  CheckLocationCascade.prototype.replaceConfig = function (raw) {
+    this.config = normalizeConfig(raw, this.fallbackConfig);
     localStorage.setItem(this.storageKey, JSON.stringify(this.config));
+    this.selections = [];
+    this.render();
   };
 
   CheckLocationCascade.prototype._handleKeydown = function (e) {
@@ -2751,7 +2761,81 @@
       }
       form.removeAttribute("inert");
       authStatusEl.classList.add("hidden");
+      await syncSharedMenus();
     })();
+
+    const CHECK_MENUS_TABLE = "check_menus";
+
+    function readStoredMenu(storageKey) {
+      try {
+        const raw = localStorage.getItem(storageKey);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (!parsed || !Array.isArray(parsed.items) || !parsed.items.length) return null;
+        return parsed;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    async function saveSharedMenu(menuKey, config, quiet) {
+      const { error } = await supabase.from(CHECK_MENUS_TABLE).upsert(
+        {
+          zone: WORK_ZONE_VALUE,
+          menu_key: menuKey,
+          config,
+          updated_at: new Date().toISOString()
+        },
+        { onConflict: "zone,menu_key" }
+      );
+      if (!error) return true;
+      console.error("選單同步失敗", error);
+      if (!quiet) {
+        const missing = /check_menus|schema cache|PGRST205|42P01/i.test(String(error.message || ""));
+        alert(missing
+          ? "選單已存在這台裝置，但還沒寫入共用資料庫。請到 Supabase SQL Editor 執行 SQL/check_menus.sql，然後再按一次儲存。"
+          : `選單沒有同步到其他設備：${error.message}`);
+      }
+      return false;
+    }
+
+    async function syncSharedMenus() {
+      const { data, error } = await supabase
+        .from(CHECK_MENUS_TABLE)
+        .select("menu_key, config")
+        .eq("zone", WORK_ZONE_VALUE);
+      if (error) {
+        console.error("讀取共用選單失敗", error);
+        return;
+      }
+      const remote = {};
+      for (const row of data || []) remote[row.menu_key] = row.config;
+      const pairs = [
+        ["floor", floorPicker, FLOOR_STORAGE_KEY],
+        ["location", locationPicker, LOCATION_STORAGE_KEY]
+      ];
+      for (const [menuKey, picker, storageKey] of pairs) {
+        if (!picker) continue;
+        if (remote[menuKey] && Array.isArray(remote[menuKey].items) && remote[menuKey].items.length) {
+          if (JSON.stringify(picker.config) !== JSON.stringify(remote[menuKey])) {
+            picker.replaceConfig(remote[menuKey]);
+          }
+          continue;
+        }
+        const local = readStoredMenu(storageKey);
+        if (local) await saveSharedMenu(menuKey, local, true);
+      }
+    }
+
+    if (floorPicker) floorPicker.onPersist = (config) => { void saveSharedMenu("floor", config, false); };
+    if (locationPicker) locationPicker.onPersist = (config) => { void saveSharedMenu("location", config, false); };
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState !== "visible") return;
+      const editing = ["floorCascadeOverlay", "locationCascadeOverlay"].some((id) =>
+        document.getElementById(id)?.classList.contains("open")
+      );
+      if (!editing) void syncSharedMenus();
+    });
 
     queryMissingBtn.addEventListener("click", async () => {
       const floor = getFloorValue();
