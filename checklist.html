@@ -147,6 +147,9 @@
     }
     .record-card-header-actions {
       flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      gap: 6px;
     }
     .record-card-body {
       display: flex;
@@ -258,6 +261,10 @@
       cursor: pointer;
       accent-color: var(--accent);
     }
+    .record-field-check input[type="checkbox"]:disabled {
+      cursor: default;
+      opacity: 0.55;
+    }
     #status {
       margin-top: 10px;
       font-size: 15px;
@@ -289,6 +296,101 @@
     .btn-delete:disabled {
       opacity: 0.5;
       cursor: not-allowed;
+    }
+    .btn-edit {
+      border: 1px solid rgba(61, 139, 253, 0.55);
+      border-radius: 6px;
+      background: rgba(61, 139, 253, 0.12);
+      color: var(--accent);
+      padding: 4px 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .btn-edit:hover {
+      background: rgba(61, 139, 253, 0.22);
+      color: #fff;
+    }
+    .btn-edit:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    .record-edit {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .record-edit[hidden] {
+      display: none;
+    }
+    .record-edit-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(8, 12, 18, 0.72);
+    }
+    .record-edit-card {
+      position: relative;
+      width: min(92vw, 420px);
+      max-height: min(88vh, 720px);
+      overflow: auto;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .record-edit-card h2 {
+      margin: 0 0 4px;
+      font-size: 18px;
+    }
+    .record-edit-card label {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .record-edit-card input,
+    .record-edit-card textarea {
+      width: 100%;
+      box-sizing: border-box;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--bg);
+      color: var(--text);
+      font: inherit;
+      font-size: 15px;
+      padding: 8px 10px;
+    }
+    .record-edit-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 4px;
+    }
+    .record-edit-actions button {
+      flex: 1;
+      border-radius: 8px;
+      padding: 10px 12px;
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .record-edit-save {
+      border: 1px solid var(--accent);
+      background: var(--accent);
+      color: #fff;
+    }
+    .record-edit-cancel {
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--text);
     }
     .photo-open {
       border: none;
@@ -605,6 +707,13 @@
     }
     .record-list-actions {
       flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .record-list-row--4 .row-check:disabled {
+      cursor: default;
+      opacity: 0.55;
     }
     .record-list-row--4 {
       display: flex;
@@ -796,7 +905,7 @@
           <a class="back-btn" href="./index.html">↩ 返回</a>
         </div>
       </div>
-      <p class="hint">資料來源：<code>records</code>（僅顯示工區 <strong id="work-zone-hint"></strong>）。「完成／覆核」勾選會寫回資料庫；勾選時寫入當日時間，取消勾選會清空對應時間欄位。</p>
+      <p class="hint">未登入也可查看。編輯、刪除，以及「完成／覆核」勾選僅限權限 0 或 1。勾選會寫回資料庫。</p>
       <div class="filter-panel">
         <div class="filter-panel-head">
           <h1 class="filter-panel-title">篩選條件</h1>
@@ -890,6 +999,26 @@
       </div>
       <button type="button" id="photo-modal-close" class="photo-modal-close">X</button>
     </div>
+  </div>
+
+  <div id="record-edit" class="record-edit" hidden aria-hidden="true">
+    <div class="record-edit-backdrop"></div>
+    <form class="record-edit-card" id="record-edit-form">
+      <h2>編輯紀錄</h2>
+      <label>分類<input name="分類" autocomplete="off"></label>
+      <label>樓層<input name="樓層" autocomplete="off"></label>
+      <label>位置1<input name="位置1" autocomplete="off"></label>
+      <label>位置2<input name="位置2" autocomplete="off"></label>
+      <label>位置3<input name="位置3" autocomplete="off"></label>
+      <label>廠商1<input name="廠商1" autocomplete="off"></label>
+      <label>廠商2<input name="廠商2" autocomplete="off"></label>
+      <label>說明<textarea name="說明" rows="3"></textarea></label>
+      <label>備註<textarea name="備註" rows="2"></textarea></label>
+      <div class="record-edit-actions">
+        <button type="submit" class="record-edit-save">儲存</button>
+        <button type="button" class="record-edit-cancel" id="record-edit-cancel">取消</button>
+      </div>
+    </form>
   </div>
 
   <script type="module">
@@ -1027,6 +1156,8 @@
     let recordsCache = null;
     let viewMode = "card"; // 'card'（大圖顯示） | 'list'（清單式顯示）
     let cachedUserName = null;
+    let canEditRecords = false;
+    const EDIT_FIELDS = ["分類", "樓層", "位置1", "位置2", "位置3", "廠商1", "廠商2", "說明", "備註"];
 
     function loadViewMode() {
       try {
@@ -1327,6 +1458,26 @@
       return s === "true" || s === "t" || s === "yes" || s === "1" || s === "是";
     }
 
+    async function loadEditPermission() {
+      canEditRecords = false;
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) return;
+      const { data: profile } = await supabase
+        .from(PROFILE_TABLE)
+        .select("username, permission_level, approved")
+        .eq("id", session.user.id)
+        .maybeSingle();
+      if (!profile || profile.approved === false) return;
+      const level = Number(profile.permission_level);
+      canEditRecords = level === 0 || level === 1;
+      const name = String(profile.username || "").trim();
+      if (name) cachedUserName = name;
+    }
+
+    function checkLockAttr() {
+      return canEditRecords ? "" : ` disabled title="僅權限 0 或 1 可勾選"`;
+    }
+
     async function getSessionUserName() {
       if (cachedUserName) return cachedUserName;
       const {
@@ -1528,7 +1679,7 @@
           pk.kind === "id"
             ? `data-pk-id="${escapeAttr(pk.value)}"`
             : `data-pk-serial="${escapeAttr(pk.value)}"`;
-        return `<input type="checkbox" class="row-check" ${pkAttr} data-check-key="${escapeAttr(col.key)}" data-time-key="${escapeAttr(col.timeKey)}" ${checked ? "checked" : ""} />`;
+        return `<input type="checkbox" class="row-check" ${pkAttr} data-check-key="${escapeAttr(col.key)}" data-time-key="${escapeAttr(col.timeKey)}" ${checked ? "checked" : ""}${checkLockAttr()} />`;
       }
       return formatCell(col.key, row[col.key]);
     }
@@ -1558,13 +1709,29 @@
       return `<div class="${cls}"><div class="record-field-label">${label}</div><div class="record-field-value">${val}</div></div>`;
     }
 
+    function editButtonHtml(row) {
+      const pk = rowPrimaryKey(row);
+      if (!pk) {
+        return `<button type="button" class="btn-edit" disabled title="此列缺少 id 與編號，無法編輯">編輯</button>`;
+      }
+      const attr = pk.kind === "id"
+        ? `data-pk-id="${escapeAttr(pk.value)}"`
+        : `data-pk-serial="${escapeAttr(pk.value)}"`;
+      return `<button type="button" class="btn-edit" ${attr}>編輯</button>`;
+    }
+
+    function rowActionsHtml(row) {
+      if (!canEditRecords) return "";
+      return `${editButtonHtml(row)}${cellHtml(DELETE_COL, row)}`;
+    }
+
     function renderRecordCardHTML(row, bodyCols) {
       const serialRaw = row.編號;
       const serial =
         serialRaw !== undefined && serialRaw !== null && String(serialRaw).trim() !== ""
           ? escapeHtml(String(serialRaw).trim())
           : "（無編號）";
-      const deleteHtml = cellHtml(DELETE_COL, row);
+      const actionsHtml = rowActionsHtml(row);
 
       const used = new Set();
 
@@ -1626,7 +1793,7 @@
       );
 
       const fieldsHtml = chunks.join("");
-      return `<article class="record-card"><header class="record-card-header"><span class="record-card-title">編號：<strong>${serial}</strong></span><div class="record-card-header-actions">${deleteHtml}</div></header><div class="record-card-body">${fieldsHtml}</div></article>`;
+      return `<article class="record-card"><header class="record-card-header"><span class="record-card-title">編號：<strong>${serial}</strong></span><div class="record-card-header-actions">${actionsHtml}</div></header><div class="record-card-body">${fieldsHtml}</div></article>`;
     }
 
     function listDisplayValue(raw, fallback = "（無）") {
@@ -1655,7 +1822,7 @@
         pk.kind === "id"
           ? `data-pk-id="${escapeAttr(pk.value)}"`
           : `data-pk-serial="${escapeAttr(pk.value)}"`;
-      return `<input type="checkbox" class="row-check" ${pkAttr} data-check-key="${escapeAttr(checkKey)}" data-time-key="${escapeAttr(timeKey)}" ${checked ? "checked" : ""} aria-label="${escapeAttr(ariaLabel)}" />`;
+      return `<input type="checkbox" class="row-check" ${pkAttr} data-check-key="${escapeAttr(checkKey)}" data-time-key="${escapeAttr(timeKey)}" ${checked ? "checked" : ""}${checkLockAttr()} aria-label="${escapeAttr(ariaLabel)}" />`;
     }
 
     function renderCheckGroupHTML(row, userKey, checkKey, timeKey, checkboxLabel) {
@@ -1668,7 +1835,7 @@
     }
 
     function renderRecordListItemHTML(row) {
-      const deleteHtml = cellHtml(DELETE_COL, row);
+      const actionsHtml = rowActionsHtml(row);
       const serial = listDisplayValue(row.編號, "（無編號）");
       const category = listDisplayValue(row.分類, "（無分類）");
       const vendor = listDisplayValue(row.廠商2, "（無廠商）");
@@ -1684,7 +1851,7 @@
       return `<article class="record-list-item">
         <div class="record-list-row record-list-row--1">
           <div class="record-list-row--1-main"><strong>${serial}</strong> | ${category} | ${vendor} | ${from} : ${submitDate}</div>
-          <div class="record-list-actions">${deleteHtml}</div>
+          <div class="record-list-actions">${actionsHtml}</div>
         </div>
         <div class="record-list-row record-list-row--2">${location} | ${photo}</div>
         <div class="record-list-row record-list-row--3">${desc}</div>
@@ -1820,13 +1987,7 @@
       setStatus("");
       setFilterResult("讀取中…", "muted");
       recordsListEl.innerHTML = "";
-
-      const { data: authData } = await supabase.auth.getUser();
-      if (!authData?.user) {
-        const next = `${window.location.pathname.split("/").pop() || "checklist.html"}${window.location.search}`;
-        window.location.href = `./login.html?next=${encodeURIComponent(next)}`;
-        return;
-      }
+      await loadEditPermission();
 
       const { data, error } = await supabase
         .from("records")
@@ -1843,6 +2004,77 @@
       await pullSharedMenus();
       renderFilteredTable();
     }
+
+    const recordEditEl = document.getElementById("record-edit");
+    const recordEditForm = document.getElementById("record-edit-form");
+    let editingPk = null;
+
+    function findCachedRow(pkId, pkSerial) {
+      return (recordsCache || []).find((row) => {
+        const pk = rowPrimaryKey(row);
+        if (!pk) return false;
+        if (pkId) return pk.kind === "id" && pk.value === pkId;
+        return pk.kind === "serial" && pk.value === pkSerial;
+      }) || null;
+    }
+
+    function closeRecordEditor() {
+      editingPk = null;
+      if (!recordEditEl) return;
+      recordEditEl.hidden = true;
+      recordEditEl.setAttribute("aria-hidden", "true");
+    }
+
+    function openRecordEditor(pkId, pkSerial) {
+      if (!canEditRecords || !recordEditForm) return;
+      const row = findCachedRow(pkId, pkSerial);
+      const pk = row ? rowPrimaryKey(row) : null;
+      if (!row || !pk) return;
+      editingPk = pk;
+      for (const field of EDIT_FIELDS) {
+        const input = recordEditForm.elements.namedItem(field);
+        if (input) input.value = row[field] == null ? "" : String(row[field]);
+      }
+      recordEditEl.hidden = false;
+      recordEditEl.setAttribute("aria-hidden", "false");
+      const first = recordEditForm.elements.namedItem("分類");
+      if (first instanceof HTMLElement) first.focus();
+    }
+
+    recordEditForm?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!canEditRecords || !editingPk) return;
+      const patch = {};
+      for (const field of EDIT_FIELDS) {
+        const input = recordEditForm.elements.namedItem(field);
+        patch[field] = input ? String(input.value ?? "").trim() : "";
+      }
+      const pk = editingPk;
+      let q = supabase.from("records").update(patch).eq("工區", WORK_ZONE_VALUE);
+      q = pk.kind === "id" ? q.eq("id", pk.value) : q.eq("編號", pk.value);
+      const saveBtn = recordEditForm.querySelector(".record-edit-save");
+      if (saveBtn instanceof HTMLButtonElement) saveBtn.disabled = true;
+      const { data, error } = await q.select();
+      if (saveBtn instanceof HTMLButtonElement) saveBtn.disabled = false;
+      if (error || !data?.length) {
+        setStatus(error ? `儲存失敗：${error.message}` : "儲存未生效：沒有符合主鍵的列（請確認權限與 RLS）。", "error");
+        return;
+      }
+      const row = findCachedRow(pk.kind === "id" ? pk.value : "", pk.kind === "serial" ? pk.value : "");
+      if (row) Object.assign(row, patch);
+      closeRecordEditor();
+      setStatus("已儲存。", "ok");
+      renderFilteredTable();
+    });
+    document.getElementById("record-edit-cancel")?.addEventListener("click", closeRecordEditor);
+    recordEditEl?.addEventListener("click", (e) => {
+      if (e.target === recordEditEl || (e.target instanceof HTMLElement && e.target.classList.contains("record-edit-backdrop"))) {
+        closeRecordEditor();
+      }
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && recordEditEl && !recordEditEl.hidden) closeRecordEditor();
+    });
 
     recordsListEl.addEventListener("click", async (e) => {
       const target = e.target;
@@ -1862,8 +2094,16 @@
         }
       }
 
+      const editBtn = target instanceof HTMLElement ? target.closest(".btn-edit") : e.target.closest?.(".btn-edit");
+      if (editBtn instanceof HTMLButtonElement) {
+        if (!canEditRecords) return;
+        openRecordEditor(editBtn.dataset.pkId || "", editBtn.dataset.pkSerial || "");
+        return;
+      }
+
       const btn = e.target.closest(".btn-delete");
       if (!(btn instanceof HTMLButtonElement)) return;
+      if (!canEditRecords) return;
 
       if (!confirm("確定要刪除此筆紀錄？刪除後無法復原。")) return;
 
@@ -1899,6 +2139,10 @@
     recordsListEl.addEventListener("change", async (e) => {
       const t = e.target;
       if (!(t instanceof HTMLInputElement) || !t.classList.contains("row-check")) return;
+      if (!canEditRecords) {
+        t.checked = !t.checked;
+        return;
+      }
 
       const checkKey = t.dataset.checkKey;
       const timeKey = t.dataset.timeKey;
