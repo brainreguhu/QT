@@ -215,6 +215,9 @@
       font-size: 20px;
       font-weight: 700;
     }
+    .record-field-value--accent {
+      color: #ffb020;
+    }
     .record-card-row--check .row-check {
       width: 26px;
       height: 26px;
@@ -1912,7 +1915,9 @@
       const cls = recordFieldCardClass(col);
       const label = escapeHtml(col.header);
       const val = cellHtml(col, row);
-      return `<div class="${cls}"><div class="record-field-label">${label}</div><div class="record-field-value">${val}</div></div>`;
+      const accent = col.header === "分類" || col.header === "廠商" || col.key === "分類";
+      const valueCls = accent ? "record-field-value record-field-value--accent" : "record-field-value";
+      return `<div class="${cls}"><div class="record-field-label">${label}</div><div class="${valueCls}">${val}</div></div>`;
     }
 
     function editButtonHtml(row) {
@@ -2056,7 +2061,7 @@
 
       return `<article class="record-list-item">
         <div class="record-list-row record-list-row--1">
-          <div class="record-list-row--1-main"><strong>${serial}</strong> | ${category} | ${vendor} | ${from} : ${submitDate}</div>
+          <div class="record-list-row--1-main"><strong>${serial}</strong> | <span class="record-field-value--accent">${category}</span> | <span class="record-field-value--accent">${vendor}</span> | ${from} : ${submitDate}</div>
           <div class="record-list-actions">${actionsHtml}</div>
         </div>
         <div class="record-list-row record-list-row--2">${location} | ${photo}</div>
