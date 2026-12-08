@@ -1351,7 +1351,27 @@
 
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <script>
-    const STORAGE_KEY = "tra:itinerary:v1";
+    const SUPABASE_URL = "https://clcqnbnbbtzzuctaspfn.supabase.co";
+    const SUPABASE_ANON_KEY = "sb_publishable_1PJYZvRhU8qgCnwit6EG7Q_xjKq49oD";
+    const TRIP_TABLE = "travel_trips";
+
+    function cleanTripName(value) {
+      return String(value ?? "").replace(/\s+/g, " ").trim().slice(0, 40);
+    }
+
+    let tripName = cleanTripName(new URLSearchParams(location.search).get("trip"));
+    if (!tripName) location.replace("./index.html");
+
+    function storageKey() {
+      return `tra:itinerary:v1:${tripName}`;
+    }
+
+    const supabaseReady = import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm")
+      .then(({ createClient }) => createClient(SUPABASE_URL, SUPABASE_ANON_KEY));
+    let remoteReady = false;
+    let dirty = false;
+    let remoteTimer = 0;
+    let backupWarned = false;
     const stage = document.getElementById("day-stage");
     const prevBtn = document.getElementById("day-prev");
     const nextBtn = document.getElementById("day-next");
@@ -1509,20 +1529,92 @@
     }
 
     function loadState() {
+      if (!tripName) return normalize({ title: "", days: [blankDay("")] });
       try {
-        const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) || "");
-        if (parsed?.days?.length) return normalize(parsed);
+        const parsed = JSON.parse(localStorage.getItem(storageKey()) || "");
+        if (parsed?.days?.length) {
+          const loaded = normalize(parsed);
+          loaded.title = tripName;
+          return loaded;
+        }
       } catch (_) {}
-      return normalize(seed());
+      return normalize({ title: tripName, days: [blankDay("")] });
     }
 
     let state = loadState();
     state.days.forEach(applyArrivalTimes);
 
     function save() {
+      if (!tripName) return;
+      state.title = tripName;
+      dirty = true;
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        localStorage.setItem(storageKey(), JSON.stringify(state));
       } catch (_) {}
+      if (!remoteReady) return;
+      clearTimeout(remoteTimer);
+      remoteTimer = setTimeout(() => { void pushTrip(tripName, state); }, 400);
+    }
+
+    function warnBackup(error) {
+      if (backupWarned) return;
+      backupWarned = true;
+      const missing = /travel_trips|schema cache|PGRST205|42P01/i.test(String(error?.message || ""));
+      alert(missing
+        ? "行程已存在這台裝置，但還沒寫入共用資料庫。請到 Supabase SQL Editor 執行 SQL/travel_trips.sql。"
+        : `行程沒有備份：${error?.message || "未知錯誤"}`);
+    }
+
+    async function requireTripSession(client) {
+      const { data: { session } } = await client.auth.getSession();
+      if (session) return session;
+      const next = `tra.html?trip=${encodeURIComponent(tripName)}`;
+      location.href = `./login.html?next=${encodeURIComponent(next)}`;
+      return null;
+    }
+
+    async function pushTrip(name, plan) {
+      const client = await supabaseReady;
+      const session = await requireTripSession(client);
+      if (!session || name !== tripName) return false;
+      const { error } = await client.from(TRIP_TABLE).upsert({
+        name,
+        plan,
+        updated_at: new Date().toISOString(),
+        updated_by: session.user.id
+      }, { onConflict: "name" });
+      if (error) warnBackup(error);
+      return !error;
+    }
+
+    async function syncTrip() {
+      if (!tripName) return;
+      const client = await supabaseReady;
+      const session = await requireTripSession(client);
+      if (!session) return;
+      const { data, error } = await client
+        .from(TRIP_TABLE)
+        .select("plan")
+        .eq("name", tripName)
+        .maybeSingle();
+      if (error) {
+        warnBackup(error);
+        remoteReady = true;
+        if (dirty) void pushTrip(tripName, state);
+        return;
+      }
+      if (data?.plan?.days && !dirty) {
+        state = normalize(data.plan);
+        state.title = tripName;
+        state.days.forEach(applyArrivalTimes);
+        try {
+          localStorage.setItem(storageKey(), JSON.stringify(state));
+        } catch (_) {}
+        paintTitle();
+        render();
+      }
+      remoteReady = true;
+      void pushTrip(tripName, state);
     }
 
     function escapeHtml(value) {
@@ -3243,22 +3335,63 @@
       document.title = title;
     }
 
+    function writeTripUrl(name) {
+      const url = new URL(location.href);
+      url.searchParams.set("trip", name);
+      history.replaceState(null, "", `${url.pathname}?${url.searchParams.toString()}${url.hash}`);
+    }
+
     titleInput.addEventListener("input", () => {
-      const title = titleInput.value.replace(/\s+/g, " ").trim();
-      document.title = title || readTitle(state.title);
-      if (!title || state.title === title) return;
-      state.title = title;
-      save();
+      const title = cleanTripName(titleInput.value);
+      document.title = title || tripName;
     });
 
     titleInput.addEventListener("focusout", () => {
-      paintTitle();
+      const title = cleanTripName(titleInput.value);
+      if (!title || title === tripName) {
+        paintTitle();
+        return;
+      }
+      void renameTrip(title);
     });
 
     prevBtn.addEventListener("click", () => showDay(viewDay - 1));
     nextBtn.addEventListener("click", () => showDay(viewDay + 1));
     paintTitle();
     render();
+    void syncTrip();
+
+    async function renameTrip(title) {
+      const previous = tripName;
+      const client = await supabaseReady;
+      const session = await requireTripSession(client);
+      if (!session) return;
+      const { data: existing, error } = await client
+        .from(TRIP_TABLE)
+        .select("name")
+        .eq("name", title)
+        .maybeSingle();
+      if (error) {
+        warnBackup(error);
+        paintTitle();
+        return;
+      }
+      if (existing) {
+        alert("已有同名行程。");
+        paintTitle();
+        return;
+      }
+      tripName = title;
+      state.title = title;
+      writeTripUrl(title);
+      try {
+        localStorage.removeItem(`tra:itinerary:v1:${previous}`);
+      } catch (_) {}
+      save();
+      const { error: deleteError } = await client.from(TRIP_TABLE).delete().eq("name", previous);
+      if (deleteError) warnBackup(deleteError);
+      paintTitle();
+    }
   </script>
 </body>
 </html>

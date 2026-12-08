@@ -79,12 +79,15 @@
       align-items: center;
       gap: 10px;
       margin-bottom: 12px;
+      flex-wrap: wrap;
     }
     .topbar-actions {
       display: flex;
       align-items: center;
-      gap: 10px;
+      justify-content: flex-end;
+      gap: 8px;
       flex-shrink: 0;
+      flex-wrap: wrap;
     }
     .topbar-admin {
       display: inline-flex;
@@ -99,6 +102,7 @@
       border: 1px solid var(--border);
       font-family: inherit;
       white-space: nowrap;
+      cursor: pointer;
     }
     .topbar-admin:hover {
       color: var(--text);
@@ -110,6 +114,8 @@
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
+      flex: 1;
+      min-width: 0;
     }
     .logout-btn {
       display: inline-flex;
@@ -611,6 +617,107 @@
     .report-missing-add-error[hidden] {
       display: none;
     }
+    .travel-dialog-title {
+      margin: 2px 0 0;
+      font-size: 18px;
+      text-align: center;
+    }
+    #travel-list {
+      max-height: 240px;
+      overflow: auto;
+    }
+    .zone-manage-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px 16px;
+      background: rgba(8, 12, 18, 0.72);
+    }
+    .zone-manage-overlay[hidden] {
+      display: none;
+    }
+    .zone-manage-card {
+      width: min(92vw, 380px);
+      max-height: min(86vh, 640px);
+      overflow: auto;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+    }
+    .zone-manage-card h2 {
+      margin: 0;
+      font-size: 18px;
+    }
+    .zone-manage-hint,
+    .zone-manage-status {
+      margin: 0;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.45;
+    }
+    .zone-manage-status.error { color: var(--danger); }
+    .zone-manage-status.success { color: var(--ok); }
+    .zone-manage-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .zone-manage-row,
+    .zone-manage-add {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .zone-manage-row input,
+    .zone-manage-add input {
+      flex: 1;
+      min-width: 0;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 16px;
+      font-family: inherit;
+      font-weight: 700;
+      text-align: center;
+    }
+    .zone-manage-row input:focus,
+    .zone-manage-add input:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px rgba(61, 139, 253, 0.25);
+    }
+    .zone-manage-row button,
+    .zone-manage-add button,
+    .zone-manage-close {
+      flex-shrink: 0;
+      padding: 10px 14px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--btn-secondary-bg);
+      color: var(--text);
+      font-size: 14px;
+      font-weight: 700;
+      font-family: inherit;
+      cursor: pointer;
+    }
+    .zone-manage-row button {
+      border-color: var(--accent);
+      background: rgba(61, 139, 253, 0.12);
+      color: var(--accent);
+    }
+    .zone-manage-close {
+      width: 100%;
+    }
     .visually-hidden {
       position: absolute;
       width: 1px;
@@ -630,6 +737,7 @@
     <div class="topbar">
       <div class="user" id="user-name">你好，讀取中...</div>
       <div class="topbar-actions">
+        <button class="topbar-admin" id="zone-manage-open" type="button">工區管理</button>
         <a class="topbar-admin" href="./admin.html">人員管理</a>
         <button class="logout-btn" id="logout-btn" type="button">
           登出
@@ -678,7 +786,7 @@
       <a class="link-btn" href="">公司月行事曆🚧</a>
       <div class="links-row-two">
         <a class="link-btn" href="https://drive.google.com/drive/u/1/folders/101asPySuSM5x1dgdD2gw27wCO9yiZMqq">SOP圖集</a>
-        <a class="link-btn" href="">網路硬碟🚧</a>
+        <button class="link-btn" type="button" id="travel-open">旅遊行程</button>
       </div>
       <div class="links-row-two">
         <a
@@ -709,6 +817,33 @@
       </div>
       <p id="report-missing-add-error" class="report-missing-add-error" hidden role="alert"></p>
       <button type="button" class="report-missing-add-btn" id="report-missing-add-btn" aria-label="新增工區" aria-expanded="false" hidden>＋</button>
+    </div>
+  </div>
+
+  <div class="zone-manage-overlay" id="zone-manage-overlay" hidden>
+    <div class="zone-manage-card" role="dialog" aria-modal="true" aria-labelledby="zone-manage-title">
+      <h2 id="zone-manage-title">工區管理</h2>
+      <p class="zone-manage-hint">代辦事項、回報缺失、缺失紀錄管理共用這份工區清單。</p>
+      <p class="zone-manage-status" id="zone-manage-status"></p>
+      <div class="zone-manage-list" id="zone-manage-list"></div>
+      <div class="zone-manage-add" id="zone-manage-add">
+        <input type="text" id="zone-manage-input" inputmode="numeric" pattern="[0-9]*" maxlength="8" placeholder="工區號碼" aria-label="新工區號碼" />
+        <button type="button" id="zone-manage-add-btn">新增</button>
+      </div>
+      <button type="button" class="zone-manage-close" id="zone-manage-close">關閉</button>
+    </div>
+  </div>
+
+  <div class="report-missing-overlay" id="travel-overlay" hidden aria-hidden="true">
+    <div class="report-missing-card" role="dialog" aria-modal="true" aria-labelledby="travel-title">
+      <h2 id="travel-title" class="travel-dialog-title">新增方案行程</h2>
+      <div class="report-missing-add-panel">
+        <input type="text" id="travel-name" maxlength="40" placeholder="方案名稱" aria-label="方案名稱" />
+        <button type="button" class="report-missing-add-confirm" id="travel-create">新增</button>
+      </div>
+      <p id="travel-error" class="report-missing-add-error" hidden role="alert"></p>
+      <div id="travel-list" class="report-missing-zone-list"></div>
+      <button class="report-missing-item" type="button" id="travel-cancel">取消</button>
     </div>
   </div>
 
@@ -781,6 +916,7 @@
         setAnnouncementFeedback(`讀取名稱失敗：${error.message}`, "error");
         updateReportMissingAddAccess(false);
         await loadAnnouncement();
+        await loadWorkZones();
         return;
       }
 
@@ -798,6 +934,7 @@
       updateReportMissingAddAccess(canAddWorkZone(profile));
 
       await loadAnnouncement();
+      await loadWorkZones();
     }
 
     announcementSaveBtn.addEventListener("click", async () => {
@@ -874,10 +1011,18 @@
     const reportMissingZoneInput = document.getElementById("report-missing-zone-input");
     const reportMissingZoneConfirm = document.getElementById("report-missing-zone-confirm");
     const reportMissingAddError = document.getElementById("report-missing-add-error");
-    const REPORT_MISSING_DEFAULT_ZONES = ["67", "69"];
+    const WORK_ZONES_TABLE = "work_zones";
+    const REPORT_MISSING_DEFAULT_ZONES = ["61", "62", "67", "69"];
     const REPORT_MISSING_ZONES_KEY = "index:customWorkZones";
+    const zoneManageOverlay = document.getElementById("zone-manage-overlay");
+    const zoneManageList = document.getElementById("zone-manage-list");
+    const zoneManageStatus = document.getElementById("zone-manage-status");
+    const zoneManageInput = document.getElementById("zone-manage-input");
+    const zoneManageAdd = document.getElementById("zone-manage-add");
     let canAddWorkZoneCurrent = false;
     let zonePickerTarget = "check";
+    let sharedWorkZones = null;
+    let workZonesReady = false;
 
     function getZonePickerHref(zone) {
       let base = "./check.html";
@@ -904,13 +1049,116 @@
       }
     }
 
-    function saveCustomWorkZones(zones) {
-      localStorage.setItem(REPORT_MISSING_ZONES_KEY, JSON.stringify(zones));
+    function sortZoneCodes(codes) {
+      return [...new Set(codes.map((z) => String(z).trim()).filter((z) => /^\d+$/.test(z)))].sort(
+        (a, b) => Number(a) - Number(b)
+      );
+    }
+
+    function fallbackZoneCodes() {
+      return sortZoneCodes([...REPORT_MISSING_DEFAULT_ZONES, ...loadCustomWorkZones()]);
     }
 
     function getReportMissingZones() {
-      const merged = [...REPORT_MISSING_DEFAULT_ZONES, ...loadCustomWorkZones()];
-      return [...new Set(merged)].sort((a, b) => Number(a) - Number(b));
+      if (workZonesReady && Array.isArray(sharedWorkZones)) {
+        return sortZoneCodes(sharedWorkZones.map((zone) => zone.code));
+      }
+      return fallbackZoneCodes();
+    }
+
+    function workZoneErrorText(error) {
+      const msg = error?.message ? String(error.message) : "工區清單讀取失敗";
+      if (/work_zones|42P01|PGRST205|schema cache/i.test(msg)) {
+        return "工區清單尚未建立，請至 Supabase Dashboard → SQL Editor 執行 SQL/work_zones.sql";
+      }
+      if (/duplicate|23505/i.test(msg)) return "這個工區號碼已經存在。";
+      if (/42501|row-level security|permission/i.test(msg)) return "只有權限等級 0 可以新增或修改工區。";
+      return msg;
+    }
+
+    function setZoneManageStatus(message, kind) {
+      if (!zoneManageStatus) return;
+      zoneManageStatus.textContent = message || "";
+      zoneManageStatus.classList.toggle("error", kind === "error");
+      zoneManageStatus.classList.toggle("success", kind === "success");
+    }
+
+    function renderZoneManager() {
+      if (!zoneManageList) return;
+      const editable = canAddWorkZoneCurrent && workZonesReady;
+      if (zoneManageAdd) zoneManageAdd.hidden = !editable;
+      const zones = workZonesReady && Array.isArray(sharedWorkZones)
+        ? [...sharedWorkZones].sort((a, b) => Number(a.code) - Number(b.code))
+        : fallbackZoneCodes().map((code) => ({ id: "", code }));
+      if (!zones.length) {
+        zoneManageList.innerHTML = `<p class="zone-manage-hint">尚無工區。</p>`;
+        return;
+      }
+      zoneManageList.innerHTML = zones
+        .map(
+          (zone) => `<div class="zone-manage-row" data-zone-id="${zone.id}">
+            <input type="text" inputmode="numeric" maxlength="8" value="${zone.code}" aria-label="工區 ${zone.code}" ${editable ? "" : "disabled"} />
+            ${editable ? `<button type="button" data-zone-save>修改</button>` : ""}
+          </div>`
+        )
+        .join("");
+    }
+
+    async function loadWorkZones() {
+      const { data, error } = await supabase.from(WORK_ZONES_TABLE).select("id, zone_code");
+      if (error) {
+        workZonesReady = false;
+        sharedWorkZones = null;
+        setZoneManageStatus(workZoneErrorText(error), "error");
+        renderReportMissingZones();
+        renderZoneManager();
+        return;
+      }
+      workZonesReady = true;
+      sharedWorkZones = (data || []).map((row) => ({
+        id: String(row.id),
+        code: String(row.zone_code || "").trim()
+      })).filter((zone) => zone.id && /^\d+$/.test(zone.code));
+      setZoneManageStatus("");
+      renderReportMissingZones();
+      renderZoneManager();
+    }
+
+    async function addSharedWorkZone(rawValue) {
+      const value = String(rawValue || "").trim();
+      if (!canAddWorkZoneCurrent) return { ok: false, message: "僅權限等級 0 可新增工區。" };
+      if (!/^\d+$/.test(value)) return { ok: false, message: "請輸入數字工區號碼。" };
+      if (getReportMissingZones().includes(value)) return { ok: false, message: `工區 ${value} 已存在。` };
+      const { data, error } = await supabase
+        .from(WORK_ZONES_TABLE)
+        .insert({ zone_code: value })
+        .select("id, zone_code")
+        .single();
+      if (error) return { ok: false, message: workZoneErrorText(error) };
+      sharedWorkZones = sharedWorkZones || [];
+      sharedWorkZones.push({ id: String(data.id), code: String(data.zone_code) });
+      workZonesReady = true;
+      renderReportMissingZones();
+      renderZoneManager();
+      return { ok: true, message: `已新增工區 ${value}。` };
+    }
+
+    async function renameSharedWorkZone(id, rawValue) {
+      const value = String(rawValue || "").trim();
+      if (!canAddWorkZoneCurrent) return { ok: false, message: "僅權限等級 0 可修改工區。" };
+      if (!/^\d+$/.test(value)) return { ok: false, message: "請輸入數字工區號碼。" };
+      const current = (sharedWorkZones || []).find((zone) => zone.id === id);
+      if (!current) return { ok: false, message: "找不到這個工區。" };
+      if (current.code === value) return { ok: true, message: "" };
+      if ((sharedWorkZones || []).some((zone) => zone.id !== id && zone.code === value)) {
+        return { ok: false, message: `工區 ${value} 已存在。` };
+      }
+      const { error } = await supabase.from(WORK_ZONES_TABLE).update({ zone_code: value }).eq("id", id);
+      if (error) return { ok: false, message: workZoneErrorText(error) };
+      current.code = value;
+      renderReportMissingZones();
+      renderZoneManager();
+      return { ok: true, message: `已改為工區 ${value}。` };
     }
 
     function renderReportMissingZones() {
@@ -959,30 +1207,30 @@
       else closeReportMissingAddPanel();
     }
 
-    function confirmReportMissingZone() {
-      if (!canAddWorkZoneCurrent) {
-        setReportMissingAddError("僅權限等級 0 可新增工區。");
-        return;
-      }
-      const value = (reportMissingZoneInput?.value || "").trim();
-      if (!/^\d+$/.test(value)) {
-        setReportMissingAddError("請輸入數字工區號碼。");
+    async function confirmReportMissingZone() {
+      const result = await addSharedWorkZone(reportMissingZoneInput?.value || "");
+      if (!result.ok) {
+        setReportMissingAddError(result.message);
         reportMissingZoneInput?.focus();
         return;
       }
-      const zones = getReportMissingZones();
-      if (zones.includes(value)) {
-        setReportMissingAddError(`工區 ${value} 已存在。`);
-        reportMissingZoneInput?.focus();
-        return;
-      }
-      const custom = loadCustomWorkZones();
-      if (!custom.includes(value)) {
-        custom.push(value);
-        saveCustomWorkZones(custom);
-      }
-      renderReportMissingZones();
       closeReportMissingAddPanel();
+    }
+
+    function openZoneManager() {
+      if (!zoneManageOverlay) return;
+      renderZoneManager();
+      if (!canAddWorkZoneCurrent && workZonesReady) {
+        setZoneManageStatus("僅權限等級 0 可新增或修改工區。", "");
+      }
+      zoneManageOverlay.hidden = false;
+      if (canAddWorkZoneCurrent) zoneManageInput?.focus();
+    }
+
+    function closeZoneManager() {
+      if (!zoneManageOverlay) return;
+      zoneManageOverlay.hidden = true;
+      if (zoneManageInput) zoneManageInput.value = "";
     }
 
     function openReportMissingModal(target = "check") {
@@ -1018,7 +1266,38 @@
     reportMissingOverlay?.addEventListener("click", (e) => {
       if (e.target === reportMissingOverlay) closeReportMissingModal();
     });
+    document.getElementById("zone-manage-open")?.addEventListener("click", openZoneManager);
+    document.getElementById("zone-manage-close")?.addEventListener("click", closeZoneManager);
+    document.getElementById("zone-manage-add-btn")?.addEventListener("click", async () => {
+      const result = await addSharedWorkZone(zoneManageInput?.value || "");
+      setZoneManageStatus(result.message, result.ok ? "success" : "error");
+      if (result.ok && zoneManageInput) zoneManageInput.value = "";
+    });
+    zoneManageInput?.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter") return;
+      e.preventDefault();
+      document.getElementById("zone-manage-add-btn")?.click();
+    });
+    zoneManageList?.addEventListener("click", async (e) => {
+      const button = e.target.closest("[data-zone-save]");
+      if (!button) return;
+      const row = button.closest("[data-zone-id]");
+      const input = row?.querySelector("input");
+      const result = await renameSharedWorkZone(row?.dataset.zoneId || "", input?.value || "");
+      setZoneManageStatus(result.message, result.ok ? "success" : "error");
+    });
+    zoneManageOverlay?.addEventListener("click", (e) => {
+      if (e.target === zoneManageOverlay) closeZoneManager();
+    });
     document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && travelOverlay && !travelOverlay.hidden) {
+        closeTravelModal();
+        return;
+      }
+      if (e.key === "Escape" && zoneManageOverlay && !zoneManageOverlay.hidden) {
+        closeZoneManager();
+        return;
+      }
       if (e.key === "Escape" && reportMissingOverlay?.classList.contains("is-open")) {
         if (reportMissingAddPanel && !reportMissingAddPanel.hidden) {
           closeReportMissingAddPanel();
@@ -1026,6 +1305,87 @@
         }
         closeReportMissingModal();
       }
+    });
+
+    const travelOverlay = document.getElementById("travel-overlay");
+    const travelNameInput = document.getElementById("travel-name");
+    const travelErrorEl = document.getElementById("travel-error");
+    const travelListEl = document.getElementById("travel-list");
+    const TRAVEL_TABLE = "travel_trips";
+
+    function escapeTravelText(value) {
+      return String(value ?? "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;");
+    }
+
+    function cleanTravelName(value) {
+      return String(value ?? "").replace(/\s+/g, " ").trim().slice(0, 40);
+    }
+
+    function setTravelError(message) {
+      if (!travelErrorEl) return;
+      travelErrorEl.textContent = message || "";
+      travelErrorEl.hidden = !message;
+    }
+
+    function openTravelPlan(name) {
+      const trip = cleanTravelName(name);
+      if (!trip) {
+        setTravelError("請輸入方案名稱。");
+        travelNameInput?.focus();
+        return;
+      }
+      window.location.href = `./tra.html?trip=${encodeURIComponent(trip)}`;
+    }
+
+    function closeTravelModal() {
+      if (!travelOverlay) return;
+      travelOverlay.classList.remove("is-open");
+      travelOverlay.setAttribute("aria-hidden", "true");
+      travelOverlay.hidden = true;
+      setTravelError("");
+    }
+
+    async function openTravelModal() {
+      if (!travelOverlay) return;
+      setTravelError("");
+      if (travelListEl) travelListEl.innerHTML = "";
+      travelOverlay.hidden = false;
+      travelOverlay.setAttribute("aria-hidden", "false");
+      travelOverlay.classList.add("is-open");
+      travelNameInput?.focus();
+      const { data, error } = await supabase
+        .from(TRAVEL_TABLE)
+        .select("name")
+        .order("updated_at", { ascending: false });
+      if (error) {
+        const missing = /travel_trips|schema cache|PGRST205|42P01/i.test(String(error.message || ""));
+        setTravelError(missing
+          ? "還沒有行程資料表。請到 Supabase SQL Editor 執行 SQL/travel_trips.sql。"
+          : `讀取行程失敗：${error.message}`);
+        return;
+      }
+      if (!travelListEl) return;
+      travelListEl.innerHTML = (data || []).map((row) => {
+        const name = cleanTravelName(row.name);
+        if (!name) return "";
+        return `<a class="report-missing-item" href="./tra.html?trip=${encodeURIComponent(name)}">${escapeTravelText(name)}</a>`;
+      }).join("");
+    }
+
+    document.getElementById("travel-open")?.addEventListener("click", () => { void openTravelModal(); });
+    document.getElementById("travel-create")?.addEventListener("click", () => openTravelPlan(travelNameInput?.value || ""));
+    document.getElementById("travel-cancel")?.addEventListener("click", closeTravelModal);
+    travelNameInput?.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter") return;
+      e.preventDefault();
+      openTravelPlan(travelNameInput.value);
+    });
+    travelOverlay?.addEventListener("click", (e) => {
+      if (e.target === travelOverlay) closeTravelModal();
     });
 
     startFieldHearts();
