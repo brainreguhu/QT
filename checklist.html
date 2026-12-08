@@ -27,7 +27,7 @@
       margin: 0;
       min-height: 100vh;
       font-family: "Segoe UI", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
-      font-size: 16px;
+      font-size: 18px;
       background: radial-gradient(ellipse 120% 80% at 50% -20%, #1e3a5f 0%, var(--bg) 55%);
       color: var(--text);
       line-height: 1.5;
@@ -54,7 +54,7 @@
       margin: 0;
       flex: 1 1 auto;
       min-width: 0;
-      font-size: 22px;
+      font-size: 24px;
       font-weight: 600;
     }
     .toolbar-actions {
@@ -71,7 +71,7 @@
       border-radius: 8px;
       padding: 8px 12px;
       color: var(--text);
-      font-size: 15px;
+      font-size: 17px;
       font-weight: 600;
       background: var(--btn-secondary-bg);
       font-family: inherit;
@@ -88,7 +88,7 @@
       color: var(--text);
       padding: 8px 12px;
       cursor: pointer;
-      font-size: 15px;
+      font-size: 17px;
       font-family: inherit;
       font-weight: 600;
     }
@@ -99,7 +99,7 @@
     }
     .hint {
       margin: 0 0 12px;
-      font-size: 14px;
+      font-size: 16px;
       color: var(--muted);
     }
     .table-wrap {
@@ -136,7 +136,7 @@
       background: rgba(255, 255, 255, 0.03);
     }
     .record-card-title {
-      font-size: 17px;
+      font-size: 19px;
       font-weight: 600;
       color: var(--text);
       min-width: 0;
@@ -156,7 +156,7 @@
       flex-direction: column;
       gap: 0;
       padding: 10px 14px;
-      font-size: 15px;
+      font-size: 17px;
     }
     /* 與「備註」區上方相同的橫線：各資料列之間 */
     .record-card-body > .record-card-row:not(:first-child) {
@@ -206,12 +206,18 @@
       flex-wrap: wrap;
       align-items: center;
       gap: 8px 10px;
-      font-size: 13px;
+      font-size: 18px;
+      font-weight: 700;
       color: rgba(210, 223, 242, 0.92);
     }
+    .record-card-row--6 .record-field-value,
+    .record-card-row--desc .record-field-value {
+      font-size: 20px;
+      font-weight: 700;
+    }
     .record-card-row--check .row-check {
-      width: 18px;
-      height: 18px;
+      width: 26px;
+      height: 26px;
       cursor: pointer;
       accent-color: var(--accent);
       vertical-align: middle;
@@ -228,7 +234,7 @@
       visibility: hidden;
     }
     .record-field-label {
-      font-size: 15px;
+      font-size: 17px;
       font-weight: 600;
       color: var(--muted);
       margin-bottom: 2px;
@@ -256,8 +262,8 @@
       min-height: 1.5em;
     }
     .record-field-check input[type="checkbox"] {
-      width: 20px;
-      height: 20px;
+      width: 26px;
+      height: 26px;
       cursor: pointer;
       accent-color: var(--accent);
     }
@@ -267,7 +273,7 @@
     }
     #status {
       margin-top: 10px;
-      font-size: 15px;
+      font-size: 17px;
       min-height: 20px;
     }
     #status.error { color: var(--danger); }
@@ -275,7 +281,7 @@
     .empty {
       padding: 20px;
       text-align: center;
-      font-size: 15px;
+      font-size: 17px;
       color: var(--muted);
     }
     .btn-delete {
@@ -284,7 +290,7 @@
       background: rgba(248, 113, 113, 0.12);
       color: var(--danger);
       padding: 4px 10px;
-      font-size: 13px;
+      font-size: 15px;
       font-weight: 600;
       cursor: pointer;
       font-family: inherit;
@@ -303,7 +309,7 @@
       background: rgba(61, 139, 253, 0.12);
       color: var(--accent);
       padding: 4px 10px;
-      font-size: 13px;
+      font-size: 15px;
       font-weight: 600;
       cursor: pointer;
       font-family: inherit;
@@ -370,7 +376,7 @@
     }
     .record-edit-card .section-title {
       margin: 0;
-      font-size: 16px;
+      font-size: 18px;
       font-weight: 600;
       color: var(--muted);
     }
@@ -385,7 +391,7 @@
     .record-edit-zone-value {
       color: #fff;
       font-weight: 700;
-      font-size: 30px;
+      font-size: 32px;
       line-height: 1.2;
     }
     .record-edit-back {
@@ -396,7 +402,7 @@
       background: var(--btn-secondary-bg);
       color: var(--text);
       font: inherit;
-      font-size: 14px;
+      font-size: 16px;
       font-weight: 600;
       cursor: pointer;
     }
@@ -435,7 +441,7 @@
     }
     .record-edit-card .cascade-field > label {
       flex: 0 0 auto;
-      font-size: 13px;
+      font-size: 15px;
       font-weight: 600;
       color: var(--muted);
       white-space: nowrap;
@@ -456,7 +462,7 @@
       background: var(--bg);
       color: var(--text);
       font: inherit;
-      font-size: 16px;
+      font-size: 18px;
       padding: 10px 12px;
     }
     .record-edit-card textarea {
@@ -481,7 +487,7 @@
       background: var(--btn-secondary-bg);
       color: var(--text);
       font: inherit;
-      font-size: 14px;
+      font-size: 16px;
       font-weight: 600;
       cursor: pointer;
       white-space: nowrap;
@@ -624,7 +630,7 @@
       border: none;
       border-radius: 8px;
       padding: 8px 0;
-      font-size: 16px;
+      font-size: 18px;
       font-weight: 700;
       background: var(--btn-secondary-bg);
       color: #fff;
@@ -649,14 +655,14 @@
     }
     .filter-panel-title {
       margin: 0;
-      font-size: 18px;
+      font-size: 20px;
       font-weight: 600;
       color: #fff;
       letter-spacing: 0.02em;
     }
     .filter-result {
       margin: 0;
-      font-size: 15px;
+      font-size: 17px;
       font-weight: 500;
       color: rgba(196, 210, 230, 0.88);
     }
@@ -693,7 +699,7 @@
       display: contents;
     }
     .filter-label {
-      font-size: 15px;
+      font-size: 17px;
       font-weight: 600;
       line-height: 1.35;
       color: var(--muted);
@@ -713,7 +719,7 @@
     .btn.filter-clear {
       flex-shrink: 0;
       padding: 4px 8px;
-      font-size: 12px;
+      font-size: 14px;
       font-weight: 600;
       white-space: nowrap;
     }
@@ -726,7 +732,7 @@
       background: var(--bg);
       color: var(--text);
       padding: 4px 7px;
-      font-size: 13px;
+      font-size: 15px;
       font-family: inherit;
       line-height: 1.35;
     }
@@ -794,7 +800,7 @@
       background: rgba(255, 255, 255, 0.95);
     }
     .view-toggle-text {
-      font-size: 13px;
+      font-size: 15px;
       font-weight: 700;
       color: rgba(210, 223, 242, 0.92);
       letter-spacing: 0.02em;
@@ -814,7 +820,7 @@
       margin-top: 8px;
     }
     .record-list-row {
-      font-size: 14px;
+      font-size: 16px;
       line-height: 1.45;
       word-break: break-word;
       color: rgba(230, 236, 246, 0.95);
@@ -843,12 +849,17 @@
       cursor: default;
       opacity: 0.55;
     }
+    .record-list-row--3 {
+      font-size: 19px;
+      font-weight: 700;
+    }
     .record-list-row--4 {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       gap: 8px 10px;
-      font-size: 13px;
+      font-size: 18px;
+      font-weight: 700;
       color: rgba(210, 223, 242, 0.92);
     }
     .record-list-check-group {
@@ -858,15 +869,15 @@
       gap: 6px;
     }
     .record-list-check-label {
-      font-weight: 600;
+      font-weight: 700;
       color: rgba(210, 223, 242, 0.92);
     }
     .record-list-sep {
       color: rgba(139, 156, 179, 0.85);
     }
     .record-list-row--4 .row-check {
-      width: 18px;
-      height: 18px;
+      width: 26px;
+      height: 26px;
       cursor: pointer;
       accent-color: var(--accent);
       vertical-align: middle;
@@ -881,7 +892,7 @@
       table-layout: fixed;
       border-collapse: collapse;
       min-width: 920px;
-      font-size: 14px;
+      font-size: 16px;
       background: rgba(0, 0, 0, 0.08);
       border: 1px solid var(--border);
       border-radius: 10px;
@@ -945,7 +956,7 @@
       border: 1px solid rgba(61, 139, 253, 0.45);
       background: rgba(61, 139, 253, 0.12);
       color: rgba(180, 210, 255, 0.95);
-      font-size: 13px;
+      font-size: 15px;
       font-weight: 700;
     }
 
@@ -957,10 +968,10 @@
         padding: 12px;
       }
       .toolbar h1 {
-        font-size: 20px;
+        font-size: 22px;
       }
       .hint {
-        font-size: 13px;
+        font-size: 15px;
         line-height: 1.45;
       }
       .filter-panel {
@@ -1965,7 +1976,7 @@
       /* 第二列：說明 */
       if (c說明) {
         used.add(colSignature(c說明));
-        chunks.push(`<div class="record-card-row record-card-row--1">${fieldCellHtml(c說明, row)}</div>`);
+        chunks.push(`<div class="record-card-row record-card-row--1 record-card-row--desc">${fieldCellHtml(c說明, row)}</div>`);
       }
 
       /* 第三列：照片 */
