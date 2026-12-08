@@ -617,6 +617,30 @@
       color: var(--muted);
       text-align: right;
     }
+    .loc-cascade-tree-editor .tree-drag-handle {
+      flex-shrink: 0;
+      width: 22px;
+      height: 30px;
+      padding: 0;
+      border: none;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1;
+      letter-spacing: -1px;
+      cursor: grab;
+      touch-action: none;
+      user-select: none;
+    }
+    .loc-cascade-tree-editor .tree-drag-handle:hover,
+    .loc-cascade-tree-editor .tree-node.is-dragging .tree-drag-handle {
+      color: var(--accent);
+      cursor: grabbing;
+    }
+    .loc-cascade-tree-editor .tree-node.is-dragging > .tree-node-row {
+      opacity: 0.55;
+    }
     .loc-cascade-tree-editor .tree-node-row input {
       flex: 1;
       min-width: 0;
@@ -1395,7 +1419,7 @@
         <button type="button" class="loc-cascade-close-btn" id="floorCascadeCloseBtn" aria-label="關閉">&times;</button>
       </div>
       <div class="loc-cascade-modal-body">
-        <p class="loc-cascade-modal-desc">編輯樹狀選項：「⊕」新增子項目，「＋」新增同層項目，「×」刪除節點及其子項。</p>
+        <p class="loc-cascade-modal-desc">編輯樹狀選項：拖動「⋮⋮」調整同層順序，「⊕」新增子項目，「＋」新增同層項目，「×」刪除節點及其子項。</p>
         <div class="loc-cascade-settings-stack">
           <div class="loc-cascade-depth-setting">
             <label for="floorLayerCountInput">
@@ -1449,7 +1473,7 @@
         <button type="button" class="loc-cascade-close-btn" id="locationCascadeCloseBtn" aria-label="關閉">&times;</button>
       </div>
       <div class="loc-cascade-modal-body">
-        <p class="loc-cascade-modal-desc">編輯樹狀選項：「⊕」新增子項目，「＋」新增同層項目，「×」刪除節點及其子項。</p>
+        <p class="loc-cascade-modal-desc">編輯樹狀選項：拖動「⋮⋮」調整同層順序，「⊕」新增子項目，「＋」新增同層項目，「×」刪除節點及其子項。</p>
         <div class="loc-cascade-settings-stack">
           <div class="loc-cascade-depth-setting">
             <label for="locationLayerCountInput">
@@ -1503,7 +1527,7 @@
         <button type="button" class="loc-cascade-close-btn" id="vendorCascadeCloseBtn" aria-label="關閉">&times;</button>
       </div>
       <div class="loc-cascade-modal-body">
-        <p class="loc-cascade-modal-desc">編輯樹狀選項：「⊕」新增子項目，「＋」新增同層項目，「×」刪除節點及其子項。</p>
+        <p class="loc-cascade-modal-desc">編輯樹狀選項：拖動「⋮⋮」調整同層順序，「⊕」新增子項目，「＋」新增同層項目，「×」刪除節點及其子項。</p>
         <div class="loc-cascade-settings-stack">
           <div class="loc-cascade-depth-setting">
             <label for="vendorLayerCountInput">
@@ -1910,6 +1934,7 @@
     var ed = this.editor;
     var self = this;
     if (!ed.gearBtn || !ed.overlay) return;
+    this.bindTreeDrag();
 
     if (ed.confirmOkBtn) ed.confirmOkBtn.addEventListener("click", function () { self.closeConfirmDialog(true); });
     if (ed.confirmCancelBtn) ed.confirmCancelBtn.addEventListener("click", function () { self.closeConfirmDialog(false); });
@@ -2126,6 +2151,79 @@
     return treeEditor ? readNodes(treeEditor) : [];
   };
 
+  CheckLocationCascade.prototype.bindTreeDrag = function () {
+    var editor = this.editor.treeEditor;
+    if (!editor || editor.dataset.dragBound === "1") return;
+    editor.dataset.dragBound = "1";
+    var drag = null;
+
+    function siblingNodes(parent) {
+      return Array.prototype.filter.call(parent.children, function (el) {
+        return el.classList && el.classList.contains("tree-node");
+      });
+    }
+
+    function renumber(container, prefix) {
+      siblingNodes(container).forEach(function (node, index) {
+        var path = prefix.concat(index + 1);
+        var label = node.querySelector(":scope > .tree-node-row > .tree-node-index");
+        if (label) label.textContent = path.join(".");
+        var children = node.querySelector(":scope > .tree-children");
+        if (children) renumber(children, path);
+      });
+    }
+
+    function finishDrag(e) {
+      if (!drag || (e && e.pointerId !== drag.pointerId)) return;
+      drag.node.classList.remove("is-dragging");
+      drag = null;
+    }
+
+    editor.addEventListener("pointerdown", function (e) {
+      var handle = e.target.closest(".tree-drag-handle");
+      if (!handle || !editor.contains(handle)) return;
+      var node = handle.closest(".tree-node");
+      if (!node || !node.parentElement) return;
+      if (siblingNodes(node.parentElement).length < 2) return;
+      e.preventDefault();
+      try { editor.setPointerCapture(e.pointerId); } catch (_) {}
+      node.classList.add("is-dragging");
+      drag = { pointerId: e.pointerId, node: node, parent: node.parentElement };
+    });
+
+    editor.addEventListener("pointermove", function (e) {
+      if (!drag || e.pointerId !== drag.pointerId) return;
+      e.preventDefault();
+      var parent = drag.parent;
+      var body = editor.closest(".loc-cascade-modal-body");
+      if (body) {
+        var box = body.getBoundingClientRect();
+        if (e.clientY < box.top + 40) body.scrollTop -= 14;
+        else if (e.clientY > box.bottom - 40) body.scrollTop += 14;
+      }
+      var siblings = siblingNodes(parent);
+      var before = null;
+      for (var i = 0; i < siblings.length; i++) {
+        if (siblings[i] === drag.node) continue;
+        var rect = siblings[i].getBoundingClientRect();
+        if (e.clientY < rect.top + rect.height / 2) {
+          before = siblings[i];
+          break;
+        }
+      }
+      if (before) {
+        if (drag.node.nextElementSibling !== before) parent.insertBefore(drag.node, before);
+      } else if (parent.lastElementChild !== drag.node) {
+        parent.appendChild(drag.node);
+      }
+      renumber(editor, []);
+    });
+
+    editor.addEventListener("pointerup", finishDrag);
+    editor.addEventListener("pointercancel", finishDrag);
+    editor.addEventListener("lostpointercapture", finishDrag);
+  };
+
   CheckLocationCascade.prototype.renderTreeEditor = function () {
     var treeEditor = this.editor.treeEditor;
     if (!treeEditor) return;
@@ -2163,6 +2261,13 @@
     indexLabel.textContent = numberPath.join(".");
     indexLabel.title = "層級編號";
     indexLabel.setAttribute("aria-hidden", "true");
+
+    var dragHandle = document.createElement("button");
+    dragHandle.type = "button";
+    dragHandle.className = "tree-drag-handle";
+    dragHandle.textContent = "⋮⋮";
+    dragHandle.title = "拖動調整順序";
+    dragHandle.setAttribute("aria-label", "拖動調整「" + node.label + "」的順序");
 
     var input = document.createElement("input");
     input.type = "text";
@@ -2204,6 +2309,7 @@
 
     var row = document.createElement("div");
     row.className = "tree-node-row";
+    row.appendChild(dragHandle);
     row.appendChild(indexLabel);
     row.appendChild(input);
     row.appendChild(addChildBtn);
