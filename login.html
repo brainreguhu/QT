@@ -567,6 +567,8 @@
     if (isRecoveryVisit()) {
       switchMode("new-password");
       setStatus("請設定新密碼。若連結已失效，請回到登入頁重新申請。", "");
+    } else if (new URLSearchParams(window.location.search).get("mode") === "register") {
+      switchMode("register");
     } else {
       loadProfileAndValidate().then((ok) => {
         if (ok) {

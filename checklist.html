@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>紀錄清單</title>
+  <title>缺失紀錄清單</title>
   <style>
     :root {
       --bg: #0f1419;
@@ -97,10 +97,15 @@
       border-color: var(--accent);
       color: #fff;
     }
-    .hint {
+    .viewer-line {
       margin: 0 0 12px;
       font-size: 16px;
-      color: var(--muted);
+      color: var(--text);
+      font-weight: 700;
+    }
+    .viewer-line a {
+      color: var(--accent);
+      font-weight: 700;
     }
     .table-wrap {
       width: 100%;
@@ -131,17 +136,13 @@
     }
     .record-card.is-reviewed,
     .record-list-item.is-reviewed {
+      border-color: #3ddb6e;
       border-width: 3px;
     }
     .record-card.is-focus,
     .record-list-item.is-focus {
-      background: #8f2424;
       border-color: #ff3b3b;
       border-width: 3px;
-    }
-    .record-card.is-focus .record-card-header {
-      background: rgba(0, 0, 0, 0.12);
-      border-bottom-color: rgba(255, 90, 90, 0.55);
     }
     .record-card-header {
       display: flex;
@@ -1000,7 +1001,7 @@
       .toolbar h1 {
         font-size: 22px;
       }
-      .hint {
+      .viewer-line {
         font-size: 15px;
         line-height: 1.45;
       }
@@ -1068,13 +1069,13 @@
   <main>
     <div class="card">
       <div class="toolbar">
-        <h1 id="page-title">紀錄清單</h1>
+        <h1 id="page-title">缺失紀錄清單</h1>
         <div class="toolbar-actions">
           <span class="work-zone-tag" id="work-zone-display" title="工區"></span>
           <a class="back-btn" href="./index.html">↩ 返回</a>
         </div>
       </div>
-      <p class="hint">未登入也可查看。編輯、刪除，以及「完成／覆核／重點」勾選僅限權限 0 或 1。勾選會寫回資料庫。</p>
+      <p class="viewer-line" id="viewer-line">讀取登入狀態…</p>
       <div class="filter-panel">
         <div class="filter-panel-head">
           <h1 class="filter-panel-title">篩選條件</h1>
@@ -1367,13 +1368,13 @@
     const photoModalCloseEl = document.getElementById("photo-modal-close");
 
     function applyWorkZone(zone) {
-      if (pageTitleEl) pageTitleEl.textContent = `${zone}紀錄清單`;
+      if (pageTitleEl) pageTitleEl.textContent = `${zone}缺失紀錄清單`;
       if (workZoneDisplayEl) {
         workZoneDisplayEl.textContent = zone;
         workZoneDisplayEl.title = `工區 ${zone}`;
       }
       if (workZoneHintEl) workZoneHintEl.textContent = zone;
-      document.title = `${zone}紀錄清單`;
+      document.title = `${zone}缺失紀錄清單`;
     }
 
     applyWorkZone(WORK_ZONE_VALUE);
@@ -1736,20 +1737,41 @@
       return s === "true" || s === "t" || s === "yes" || s === "1" || s === "是";
     }
 
+    const viewerLineEl = document.getElementById("viewer-line");
+
+    function showViewerLine(name) {
+      if (!viewerLineEl) return;
+      const text = String(name || "").trim();
+      if (text) {
+        viewerLineEl.textContent = text;
+        return;
+      }
+      viewerLineEl.innerHTML = `尚未登入。請先<a href="./login.html?mode=register">註冊</a>，再登入使用。`;
+    }
+
     async function loadEditPermission() {
       canEditRecords = false;
       const { data: { session } } = await supabase.auth.getSession();
-      if (!session) return;
+      if (!session) {
+        showViewerLine("");
+        return;
+      }
       const { data: profile } = await supabase
         .from(PROFILE_TABLE)
         .select("username, permission_level, approved")
         .eq("id", session.user.id)
         .maybeSingle();
+      const meta = session.user.user_metadata || {};
+      const name =
+        String(profile?.username || "").trim() ||
+        String(meta.full_name || meta.name || "").trim() ||
+        session.user.email?.trim() ||
+        "已登入";
+      cachedUserName = name;
+      showViewerLine(name);
       if (!profile || profile.approved === false) return;
       const level = Number(profile.permission_level);
       canEditRecords = level === 0 || level === 1;
-      const name = String(profile.username || "").trim();
-      if (name) cachedUserName = name;
     }
 
     function checkLockAttr() {
