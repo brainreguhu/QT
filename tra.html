@@ -579,27 +579,37 @@
       pointer-events: none;
     }
 
-    .map-open {
+    .map-pick {
       position: absolute;
       inset: 0;
-      z-index: 2;
-      display: flex;
-      align-items: flex-end;
-      justify-content: flex-end;
-      padding: 6px;
-      color: #fff;
-      text-decoration: none;
+      z-index: 1;
+      border: 0;
+      padding: 0;
+      background: transparent;
+      cursor: pointer;
     }
 
-    .map-open span {
+    button.map-slot {
+      width: 100%;
+      font: inherit;
+      cursor: pointer;
+    }
+
+    .map-open {
+      position: absolute;
+      right: 6px;
+      bottom: 6px;
+      z-index: 2;
       border-radius: 999px;
       padding: 3px 8px;
       background: rgba(92, 69, 104, 0.72);
+      color: #fff;
       font-size: 11px;
       font-weight: 800;
+      text-decoration: none;
     }
 
-    .map-open:hover span { color: var(--accent); }
+    .map-open:hover { color: var(--accent); }
 
     .stop-main {
       position: relative;
@@ -1842,6 +1852,15 @@
       return counted ? fromDuration(total) : "";
     }
 
+    function copyPinAction(from, to) {
+      const source = from?.matches?.("[data-action='open-pin']") ? from : from?.querySelector?.("[data-action='open-pin']");
+      if (!source || !to) return;
+      to.dataset.action = "open-pin";
+      to.dataset.kind = source.dataset.kind || "stop";
+      to.dataset.day = source.dataset.day || "";
+      to.dataset.stop = source.dataset.stop || "";
+    }
+
     const mapSlotTimers = new WeakMap();
 
     function syncMapSlot(slot, place, immediate) {
@@ -1851,11 +1870,13 @@
         mapSlotTimers.delete(slot);
         if (!slot.isConnected) return;
         if (!place) {
-          if (slot.classList.contains("is-empty")) return;
-          const box = document.createElement("div");
+          if (slot.classList.contains("is-empty") && slot.matches("[data-action='open-pin']")) return;
+          const box = document.createElement("button");
+          box.type = "button";
           box.className = "map-slot is-empty";
-          box.title = "輸入地點後顯示地圖縮圖";
-          box.innerHTML = `<span class="map-kicker">Google 地圖</span><span>地圖縮圖</span>`;
+          box.title = "開啟小窗設定地點";
+          copyPinAction(slot, box);
+          box.innerHTML = `<span class="map-kicker">Google 地圖</span><span>設定地點</span>`;
           slot.replaceWith(box);
           return;
         }
@@ -1863,7 +1884,8 @@
         if (!frame) {
           const box = document.createElement("div");
           box.className = "map-slot";
-          box.innerHTML = `<iframe class="map-frame" loading="lazy" referrerpolicy="no-referrer-when-downgrade" tabindex="-1"></iframe><a class="map-open" target="_blank" rel="noopener noreferrer"><span>開啟地圖</span></a>`;
+          box.innerHTML = `<iframe class="map-frame" loading="lazy" referrerpolicy="no-referrer-when-downgrade" tabindex="-1"></iframe><button type="button" class="map-pick" aria-label="設定地圖位置"></button><a class="map-open" target="_blank" rel="noopener noreferrer">開啟地圖</a>`;
+          copyPinAction(slot, box.querySelector(".map-pick"));
           slot.replaceWith(box);
           slot = box;
           frame = box.querySelector(".map-frame");
@@ -1904,8 +1926,8 @@
       const target = googlePlace(record);
       const label = String(record.place || "").trim() || target;
       const map = target
-        ? `<div class="map-slot"><iframe class="map-frame" title="${escapeHtml(label)}地圖縮圖" loading="lazy" referrerpolicy="no-referrer-when-downgrade" tabindex="-1" src="${mapEmbed(target)}"></iframe><a class="map-open" href="${mapHref(target)}" target="_blank" rel="noopener noreferrer" aria-label="在 Google 地圖開啟${escapeHtml(label)}"><span>開啟地圖</span></a></div>`
-        : `<div class="map-slot is-empty" title="輸入地點或地圖位置後顯示縮圖"><span class="map-kicker">Google 地圖</span><span>地圖縮圖</span></div>`;
+        ? `<div class="map-slot"><iframe class="map-frame" title="${escapeHtml(label)}地圖縮圖" loading="lazy" referrerpolicy="no-referrer-when-downgrade" tabindex="-1" src="${mapEmbed(target)}"></iframe><button type="button" class="map-pick" data-action="open-pin" data-kind="${kind}" data-day="${dayIndex}" data-stop="${stopIndex}" aria-label="設定${who}地圖位置"></button><a class="map-open" href="${mapHref(target)}" target="_blank" rel="noopener noreferrer" aria-label="在 Google 地圖開啟${escapeHtml(label)}">開啟地圖</a></div>`
+        : `<button type="button" class="map-slot is-empty" data-action="open-pin" data-kind="${kind}" data-day="${dayIndex}" data-stop="${stopIndex}" title="開啟小窗設定地點" aria-label="設定${who}地圖位置"><span class="map-kicker">Google 地圖</span><span>設定地點</span></button>`;
       const time = !backup && stopIndex > 0 && !record.cancelled
         ? `<div class="time-sum" data-arrival="${dayIndex}-${stopIndex}" title="依上一站時間、停留與交通加總" aria-label="第 ${stopIndex + 1} 站時間">${escapeHtml(record.time || "—")}</div>`
         : `<input class="time-input" type="text" inputmode="numeric" autocomplete="off" maxlength="5" data-time="clock" data-kind="${kind}" data-day="${dayIndex}" data-stop="${stopIndex}" data-field="time" value="${escapeHtml(record.time)}" placeholder="HH:MM" title="24 小時制，例如 14:00" aria-label="第 ${stopIndex + 1} 站${who}時間">`;
