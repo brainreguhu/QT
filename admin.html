@@ -333,7 +333,7 @@
     <div class="card">
       <a class="back-btn" href="./index.html">↩ 返回</a>
       <h1>使用者管理後台</h1>
-      <p class="hint">可批准註冊、設定權限等級（0:開發人員, 1:主管, 2:員工, 3:訪客）。</p>
+      <p class="hint">可批准註冊、設定權限等級（0:開發人員, 1:主管, 2:員工, 3:訪客, 4:廠商）。</p>
       <p class="hint">僅管理員可操作。(請向右滑動表格)</p>
       <p id="status" role="status" aria-live="polite"></p>
       <div class="table-wrap">
@@ -429,8 +429,14 @@
     }
 
     function levelOptions(current) {
-      return [0, 1, 2, 3]
-        .map((lv) => `<option value="${lv}" ${Number(current) === lv ? "selected" : ""}>${lv}</option>`)
+      return [
+        [0, "0"],
+        [1, "1"],
+        [2, "2"],
+        [3, "3"],
+        [4, "4 廠商"],
+      ]
+        .map(([lv, label]) => `<option value="${lv}" ${Number(current) === lv ? "selected" : ""}>${label}</option>`)
         .join("");
     }
 
@@ -615,8 +621,8 @@
       if (!id) return;
       const select = tr.querySelector("[data-role-select]");
       const level = Number(select?.value ?? 3);
-      if (Number.isNaN(level) || level < 0 || level > 3) {
-        setStatusLine("權限等級需介於 0~3", "error");
+      if (Number.isNaN(level) || level < 0 || level > 4) {
+        setStatusLine("權限等級需介於 0~4", "error");
         return;
       }
       const nameInput = tr.querySelector("[data-username-input]");
