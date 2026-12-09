@@ -205,7 +205,7 @@
       min-width: 0;
       max-width: 100%;
     }
-    /* 第一列：統一水平並排，不換行 */
+    /* 第一列：分類、廠商、樓層、位置、來自、提交日期。寬度不夠時位置獨立一列 */
     .record-card-row--6 {
       display: flex;
       flex-wrap: nowrap;
@@ -219,6 +219,19 @@
       min-width: 0;
       max-width: none;
       box-sizing: border-box;
+    }
+    .record-card-row--6.is-location-stacked {
+      flex-wrap: wrap;
+      overflow: visible;
+    }
+    .record-card-row--6.is-location-stacked .record-field:not(.record-field--location) {
+      order: 1;
+    }
+    .record-card-row--6.is-location-stacked .record-field--location {
+      order: 2;
+      flex: 1 0 100%;
+      width: 100%;
+      max-width: 100%;
     }
     .record-card-row--check {
       display: flex;
@@ -1058,8 +1071,15 @@
         overflow: visible;
         gap: 10px 16px;
       }
-      .record-card-row--6 .record-field {
-        flex: 1 1 42%;
+      .record-card-row--6 .record-field:not(.record-field--location) {
+        order: 1;
+        flex: 0 1 auto;
+        max-width: 100%;
+      }
+      .record-card-row--6 .record-field--location {
+        order: 2;
+        flex: 1 0 100%;
+        width: 100%;
         max-width: 100%;
       }
     }
@@ -1983,6 +2003,7 @@
     function recordFieldCardClass(col) {
       const parts = ["record-field"];
       if (col.kind === "checkbox") parts.push("record-field-check");
+      if (col.header === "位置") parts.push("record-field--location");
       /* 尾段兩欄區塊中「備註」跨滿列 */
       if (col.kind === "single" && col.key === "備註") parts.push("record-field-wide");
       return parts.join(" ");
@@ -2106,8 +2127,8 @@
 
       const chunks = [];
 
-      /* 第一列：分類、樓層、位置、廠商、來自、提交日期 */
-      const topRowCols = [c分類, c樓層, c位置, c廠商, c來自, c提交].filter(Boolean);
+      /* 第一列：分類、廠商、樓層、位置、來自、提交日期 */
+      const topRowCols = [c分類, c廠商, c樓層, c位置, c來自, c提交].filter(Boolean);
       if (topRowCols.length) {
         chunks.push(
           `<div class="record-card-row record-card-row--6">${topRowCols.map((c) => slotHtml(c)).join("")}</div>`
@@ -2232,12 +2253,24 @@
         el.style.minWidth = "0";
         el.style.flex = "0 0 auto";
       });
+      container.querySelectorAll(".record-card-row--6").forEach((row) => {
+        row.classList.remove("is-location-stacked");
+      });
       fields.forEach((el) => {
         const w = el.getBoundingClientRect().width;
         if (w <= 0) return;
         const target = Math.ceil(w * 1.5);
         el.style.width = `${target}px`;
         el.style.flex = `0 0 ${target}px`;
+      });
+      container.querySelectorAll(".record-card-row--6").forEach((row) => {
+        const loc = row.querySelector(".record-field--location");
+        if (!loc) return;
+        if (row.scrollWidth <= row.clientWidth + 1) return;
+        row.classList.add("is-location-stacked");
+        loc.style.width = "";
+        loc.style.flex = "";
+        loc.style.minWidth = "";
       });
     }
 
