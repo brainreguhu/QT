@@ -576,23 +576,30 @@
       height: calc(100% + 72px);
       margin-top: -36px;
       border: 0;
+      pointer-events: none;
     }
 
     .map-open {
       position: absolute;
-      right: 6px;
-      bottom: 6px;
+      inset: 0;
       z-index: 2;
-      border-radius: 999px;
-      padding: 3px 8px;
-      background: rgba(92, 69, 104, 0.72);
+      display: flex;
+      align-items: flex-end;
+      justify-content: flex-end;
+      padding: 6px;
       color: #fff;
-      font-size: 11px;
-      font-weight: 800;
       text-decoration: none;
     }
 
-    .map-open:hover { color: var(--accent); }
+    .map-open span {
+      border-radius: 999px;
+      padding: 3px 8px;
+      background: rgba(92, 69, 104, 0.72);
+      font-size: 11px;
+      font-weight: 800;
+    }
+
+    .map-open:hover span { color: var(--accent); }
 
     .stop-main {
       position: relative;
@@ -1856,7 +1863,7 @@
         if (!frame) {
           const box = document.createElement("div");
           box.className = "map-slot";
-          box.innerHTML = `<iframe class="map-frame" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe><a class="map-open" target="_blank" rel="noopener noreferrer">開啟地圖</a>`;
+          box.innerHTML = `<iframe class="map-frame" loading="lazy" referrerpolicy="no-referrer-when-downgrade" tabindex="-1"></iframe><a class="map-open" target="_blank" rel="noopener noreferrer"><span>開啟地圖</span></a>`;
           slot.replaceWith(box);
           slot = box;
           frame = box.querySelector(".map-frame");
@@ -1897,7 +1904,7 @@
       const target = googlePlace(record);
       const label = String(record.place || "").trim() || target;
       const map = target
-        ? `<div class="map-slot"><iframe class="map-frame" title="${escapeHtml(label)}地圖縮圖" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="${mapEmbed(target)}"></iframe><a class="map-open" href="${mapHref(target)}" target="_blank" rel="noopener noreferrer" aria-label="在 Google 地圖開啟${escapeHtml(label)}">開啟地圖</a></div>`
+        ? `<div class="map-slot"><iframe class="map-frame" title="${escapeHtml(label)}地圖縮圖" loading="lazy" referrerpolicy="no-referrer-when-downgrade" tabindex="-1" src="${mapEmbed(target)}"></iframe><a class="map-open" href="${mapHref(target)}" target="_blank" rel="noopener noreferrer" aria-label="在 Google 地圖開啟${escapeHtml(label)}"><span>開啟地圖</span></a></div>`
         : `<div class="map-slot is-empty" title="輸入地點或地圖位置後顯示縮圖"><span class="map-kicker">Google 地圖</span><span>地圖縮圖</span></div>`;
       const time = !backup && stopIndex > 0 && !record.cancelled
         ? `<div class="time-sum" data-arrival="${dayIndex}-${stopIndex}" title="依上一站時間、停留與交通加總" aria-label="第 ${stopIndex + 1} 站時間">${escapeHtml(record.time || "—")}</div>`
