@@ -177,7 +177,7 @@
     }
     .function-zone .links-row-two,
     .function-zone .links-row-three {
-      gap: 8px;
+      gap: 10px;
     }
     .function-zone .link-btn {
       font-size: 14px;
@@ -194,6 +194,11 @@
     }
     body.is-vendor .links-row-two {
       grid-template-columns: 1fr;
+    }
+    .links-row-two {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
     }
     @media (max-width: 420px) {
       .links-row-two {
