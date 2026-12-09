@@ -125,6 +125,24 @@
       padding-top: 8px;
       border-top: 1px solid var(--record-row-divider);
     }
+    .record-card.is-done,
+    .record-list-item.is-done {
+      border-color: #3ddb6e;
+    }
+    .record-card.is-reviewed,
+    .record-list-item.is-reviewed {
+      border-width: 3px;
+    }
+    .record-card.is-focus,
+    .record-list-item.is-focus {
+      background: #8f2424;
+      border-color: #ff3b3b;
+      border-width: 3px;
+    }
+    .record-card.is-focus .record-card-header {
+      background: rgba(0, 0, 0, 0.12);
+      border-bottom-color: rgba(255, 90, 90, 0.55);
+    }
     .record-card-header {
       display: flex;
       align-items: center;
@@ -222,8 +240,12 @@
       width: 26px;
       height: 26px;
       cursor: pointer;
-      accent-color: var(--accent);
+      accent-color: #3ddb6e;
       vertical-align: middle;
+    }
+    .record-card-row--check .row-check--focus,
+    .record-list-row--4 .row-check--focus {
+      accent-color: #ff4d4d;
     }
     .record-card-row--rest {
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -268,7 +290,7 @@
       width: 26px;
       height: 26px;
       cursor: pointer;
-      accent-color: var(--accent);
+      accent-color: #3ddb6e;
     }
     .record-field-check input[type="checkbox"]:disabled {
       cursor: default;
@@ -708,6 +730,7 @@
       color: var(--muted);
       display: inline-flex;
       align-items: center;
+      white-space: nowrap;
     }
     .filter-check {
       width: 20px;
@@ -743,6 +766,10 @@
       outline: none;
       border-color: var(--accent);
       box-shadow: 0 0 0 2px rgba(61, 139, 253, 0.25);
+    }
+    .filter-date {
+      color-scheme: dark;
+      width: 148px;
     }
 
     .view-toggle {
@@ -882,7 +909,7 @@
       width: 26px;
       height: 26px;
       cursor: pointer;
-      accent-color: var(--accent);
+      accent-color: #3ddb6e;
       vertical-align: middle;
     }
 
@@ -991,7 +1018,7 @@
         margin-left: 0;
         width: 100%;
         display: grid;
-        grid-template-columns: 4.75em minmax(0, 1fr) auto;
+        grid-template-columns: 5.5em minmax(0, 1fr) auto;
         align-items: start;
         column-gap: 8px;
         row-gap: 6px;
@@ -1047,7 +1074,7 @@
           <a class="back-btn" href="./index.html">↩ 返回</a>
         </div>
       </div>
-      <p class="hint">未登入也可查看。編輯、刪除，以及「完成／覆核」勾選僅限權限 0 或 1。勾選會寫回資料庫。</p>
+      <p class="hint">未登入也可查看。編輯、刪除，以及「完成／覆核／重點」勾選僅限權限 0 或 1。勾選會寫回資料庫。</p>
       <div class="filter-panel">
         <div class="filter-panel-head">
           <h1 class="filter-panel-title">篩選條件</h1>
@@ -1123,6 +1150,25 @@
             <span class="view-toggle-track" aria-hidden="true"></span>
             <span id="view-mode-text" class="view-toggle-text">大圖顯示</span>
           </label>
+        </div>
+        </div>
+        <div class="filter-row">
+        <div class="filter-group">
+          <span class="filter-label">日期篩選</span>
+          <div class="filter-controls">
+            <input type="date" id="date-from-filter" class="filter-select filter-date" aria-label="開始日期" />
+            <input type="date" id="date-to-filter" class="filter-select filter-date" aria-label="結束日期" />
+          </div>
+          <button type="button" class="btn filter-clear" id="clear-date-filter">清除</button>
+        </div>
+        <div class="filter-group">
+          <label for="from-filter" class="filter-label">來自</label>
+          <div class="filter-controls">
+            <select id="from-filter" class="filter-select" aria-label="依來自分篩">
+              <option value="">全部</option>
+            </select>
+          </div>
+          <button type="button" class="btn filter-clear" id="clear-from-filter">清除</button>
         </div>
         </div>
       </div>
@@ -1241,6 +1287,7 @@
     const CHECK_USER_KEY = {
       勾選1: "勾選人1",
       勾選2: "勾選人2",
+      勾選3: "勾選人3",
     };
 
     /** 目前工區的位置、廠商選單，與 check.html 同一份 */
@@ -1256,9 +1303,11 @@
     const HEADER_LABEL = {
       勾選1: "完成",
       勾選2: "覆核",
+      勾選3: "重點",
       提交時間: "提交日期",
       勾選時間1: "完成日期",
       勾選時間2: "覆核日期",
+      勾選時間3: "重點日期",
     };
 
     /** 主要欄位順序（不含已合併的 位置1~3；廠商僅顯示 廠商2）；「樓層」「分類」已對調 */
@@ -1267,7 +1316,7 @@
       "__位置__",
       "__廠商__",
       "說明", "照片", "來自", "提交時間",
-      "勾選1", "勾選2", "勾選時間1", "勾選時間2", "備註",
+      "勾選1", "勾選2", "勾選3", "勾選時間1", "勾選時間2", "勾選時間3", "備註",
     ];
     /** 清單式顯示：「完成日期」與「覆核」欄位對調（完成 → 完成日期 → 覆核 → 覆核日期） */
     const COLUMN_ORDER_LIST = [
@@ -1275,7 +1324,7 @@
       "__位置__",
       "__廠商__",
       "說明", "照片", "來自", "提交時間",
-      "勾選1", "勾選時間1", "勾選2", "勾選時間2", "備註",
+      "勾選1", "勾選時間1", "勾選2", "勾選時間2", "勾選3", "勾選時間3", "備註",
     ];
 
     const MERGED_KEYS = new Set([...MERGE_LOCATION, ...MERGE_VENDOR, "廠商1", "工區"]);
@@ -1283,10 +1332,13 @@
     const CARD_MODE_HIDDEN_KEYS = new Set([
       "勾選1",
       "勾選2",
+      "勾選3",
       "勾選時間1",
       "勾選時間2",
+      "勾選時間3",
       "勾選人1",
       "勾選人2",
+      "勾選人3",
     ]);
 
     const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
@@ -1302,6 +1354,9 @@
     const loc3FilterEl = document.getElementById("loc3-filter");
     const vendor1FilterEl = document.getElementById("vendor1-filter");
     const vendor2FilterEl = document.getElementById("vendor2-filter");
+    const dateFromFilterEl = document.getElementById("date-from-filter");
+    const dateToFilterEl = document.getElementById("date-to-filter");
+    const fromFilterEl = document.getElementById("from-filter");
     const viewModeToggleEl = document.getElementById("view-mode-toggle");
     const viewModeTextEl = document.getElementById("view-mode-text");
     const pageTitleEl = document.getElementById("page-title");
@@ -1510,6 +1565,12 @@
           if (loc3 && level3.includes(loc3)) loc3FilterEl.value = loc3;
         }
       }
+      const dateFrom = (params.get("d1") || "").trim();
+      const dateTo = (params.get("d2") || "").trim();
+      if (/^\d{4}-\d{2}-\d{2}$/.test(dateFrom)) dateFromFilterEl.value = dateFrom;
+      if (/^\d{4}-\d{2}-\d{2}$/.test(dateTo)) dateToFilterEl.value = dateTo;
+      const from = (params.get("from") || "").trim();
+      if (from && optionExists(fromFilterEl, from)) fromFilterEl.value = from;
       doneFilterCheckEl.checked = params.get("done") === "1";
       reviewFilterCheckEl.checked = params.get("review") === "1";
       const view = params.get("view");
@@ -1530,6 +1591,9 @@
       put("loc1", loc1FilterEl.value);
       put("loc2", loc2FilterEl.value);
       put("loc3", loc3FilterEl.value);
+      put("d1", dateFromFilterEl.value);
+      put("d2", dateToFilterEl.value);
+      put("from", fromFilterEl.value);
       if (doneFilterCheckEl.checked) params.set("done", "1");
       if (reviewFilterCheckEl.checked) params.set("review", "1");
       params.set("view", viewMode === "list" ? "list" : "card");
@@ -1600,6 +1664,24 @@
       fillFilterSelectWithOptions(loc1FilterEl, Object.keys(locationTree), false);
       resetFilterSelect(loc2FilterEl, true);
       resetFilterSelect(loc3FilterEl, true);
+      renderFilteredTable();
+    });
+    dateFromFilterEl.addEventListener("change", () => {
+      renderFilteredTable();
+    });
+    dateToFilterEl.addEventListener("change", () => {
+      renderFilteredTable();
+    });
+    document.getElementById("clear-date-filter").addEventListener("click", () => {
+      dateFromFilterEl.value = "";
+      dateToFilterEl.value = "";
+      renderFilteredTable();
+    });
+    fromFilterEl.addEventListener("change", () => {
+      renderFilteredTable();
+    });
+    document.getElementById("clear-from-filter").addEventListener("click", () => {
+      fromFilterEl.selectedIndex = 0;
       renderFilteredTable();
     });
     function setStatus(msg, kind) {
@@ -1811,6 +1893,12 @@
           }
           continue;
         }
+        if (token === "勾選3") {
+          if (keySet.has("勾選3")) {
+            cols.push({ kind: "checkbox", key: "勾選3", timeKey: "勾選時間3", header: "重點" });
+          }
+          continue;
+        }
         if (!keySet.has(token)) continue;
         const header = HEADER_LABEL[token] || token;
         cols.push({ kind: "single", key: token, header });
@@ -1936,6 +2024,14 @@
       return `${editButtonHtml(row)}${cellHtml(DELETE_COL, row)}`;
     }
 
+    function recordMarkClass(row) {
+      const marks = [];
+      if (isTruthy(row["勾選1"])) marks.push("is-done");
+      if (isTruthy(row["勾選2"])) marks.push("is-reviewed");
+      if (isTruthy(row["勾選3"])) marks.push("is-focus");
+      return marks.join(" ");
+    }
+
     function renderRecordCardHTML(row, bodyCols) {
       const serialRaw = row.編號;
       const serial =
@@ -1999,12 +2095,13 @@
 
       const check1Group = renderCheckGroupHTML(row, "勾選人1", "勾選1", "勾選時間1", "完成");
       const check2Group = renderCheckGroupHTML(row, "勾選人2", "勾選2", "勾選時間2", "覆核");
+      const check3Group = renderCheckGroupHTML(row, "勾選人3", "勾選3", "勾選時間3", "重點");
       chunks.push(
-        `<div class="record-card-row record-card-row--check">${check1Group}<span class="record-list-sep" aria-hidden="true">|</span>${check2Group}</div>`
+        `<div class="record-card-row record-card-row--check">${check1Group}<span class="record-list-sep" aria-hidden="true">|</span>${check2Group}<span class="record-list-sep" aria-hidden="true">|</span>${check3Group}</div>`
       );
 
       const fieldsHtml = chunks.join("");
-      return `<article class="record-card"><header class="record-card-header"><span class="record-card-title">編號：<strong>${serial}</strong></span><div class="record-card-header-actions">${actionsHtml}</div></header><div class="record-card-body">${fieldsHtml}</div></article>`;
+      return `<article class="record-card ${recordMarkClass(row)}"><header class="record-card-header"><span class="record-card-title">編號：<strong>${serial}</strong></span><div class="record-card-header-actions">${actionsHtml}</div></header><div class="record-card-body">${fieldsHtml}</div></article>`;
     }
 
     function listDisplayValue(raw, fallback = "（無）") {
@@ -2025,15 +2122,16 @@
 
     function renderListCheckboxHTML(row, checkKey, timeKey, ariaLabel) {
       const checked = isTruthy(row[checkKey]);
+      const markClass = checkKey === "勾選3" ? " row-check--focus" : "";
       const pk = rowPrimaryKey(row);
       if (!pk) {
-        return `<input type="checkbox" class="row-check" disabled title="此列缺少 id 與編號，無法寫回" aria-label="${escapeAttr(ariaLabel)}" />`;
+        return `<input type="checkbox" class="row-check${markClass}" disabled title="此列缺少 id 與編號，無法寫回" aria-label="${escapeAttr(ariaLabel)}" />`;
       }
       const pkAttr =
         pk.kind === "id"
           ? `data-pk-id="${escapeAttr(pk.value)}"`
           : `data-pk-serial="${escapeAttr(pk.value)}"`;
-      return `<input type="checkbox" class="row-check" ${pkAttr} data-check-key="${escapeAttr(checkKey)}" data-time-key="${escapeAttr(timeKey)}" ${checked ? "checked" : ""}${checkLockAttr()} aria-label="${escapeAttr(ariaLabel)}" />`;
+      return `<input type="checkbox" class="row-check${markClass}" ${pkAttr} data-check-key="${escapeAttr(checkKey)}" data-time-key="${escapeAttr(timeKey)}" ${checked ? "checked" : ""}${checkLockAttr()} aria-label="${escapeAttr(ariaLabel)}" />`;
     }
 
     function renderCheckGroupHTML(row, userKey, checkKey, timeKey, checkboxLabel) {
@@ -2058,15 +2156,16 @@
       const desc = listDisplayValue(row.說明, "（無說明）");
       const check1Group = renderCheckGroupHTML(row, "勾選人1", "勾選1", "勾選時間1", "完成");
       const check2Group = renderCheckGroupHTML(row, "勾選人2", "勾選2", "勾選時間2", "覆核");
+      const check3Group = renderCheckGroupHTML(row, "勾選人3", "勾選3", "勾選時間3", "重點");
 
-      return `<article class="record-list-item">
+      return `<article class="record-list-item ${recordMarkClass(row)}">
         <div class="record-list-row record-list-row--1">
           <div class="record-list-row--1-main"><strong>${serial}</strong> | <span class="record-field-value--accent">${category}</span> | <span class="record-field-value--accent">${vendor}</span> | ${from} : ${submitDate}</div>
           <div class="record-list-actions">${actionsHtml}</div>
         </div>
         <div class="record-list-row record-list-row--2">${location} | ${photo}</div>
         <div class="record-list-row record-list-row--3">${desc}</div>
-        <div class="record-list-row record-list-row--4">${check1Group}<span class="record-list-sep" aria-hidden="true">|</span>${check2Group}</div>
+        <div class="record-list-row record-list-row--4">${check1Group}<span class="record-list-sep" aria-hidden="true">|</span>${check2Group}<span class="record-list-sep" aria-hidden="true">|</span>${check3Group}</div>
       </article>`;
     }
 
@@ -2116,6 +2215,26 @@
           return `<a href="${safe}" class="missing-photo-link" target="_blank" rel="noopener noreferrer">${escapeHtml(label)}</a>`;
         })
         .join(" ");
+    }
+
+    function recordSubmitDay(row) {
+      const raw = String(row?.提交時間 ?? "").trim();
+      const iso = raw.match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`;
+      const parsed = new Date(raw);
+      if (!raw || Number.isNaN(parsed.getTime())) return "";
+      const month = String(parsed.getMonth() + 1).padStart(2, "0");
+      const day = String(parsed.getDate()).padStart(2, "0");
+      return `${parsed.getFullYear()}-${month}-${day}`;
+    }
+
+    function refreshFromFilterOptions() {
+      const names = [...new Set(
+        (recordsCache || [])
+          .map((row) => String(row["來自"] ?? "").trim())
+          .filter(Boolean)
+      )].sort((a, b) => a.localeCompare(b, "zh-Hant"));
+      preserveFilterSelect(fromFilterEl, names, false);
     }
 
     function renderFilteredTable() {
@@ -2169,6 +2288,22 @@
         rows = rows.filter((r) => String(r["位置3"] ?? "").trim() === loc3Filter);
       }
 
+      const dateFrom = dateFromFilterEl.value.trim();
+      const dateTo = dateToFilterEl.value.trim();
+      if (dateFrom || dateTo) {
+        rows = rows.filter((r) => {
+          const day = recordSubmitDay(r);
+          if (!day) return false;
+          if (dateFrom && day < dateFrom) return false;
+          if (dateTo && day > dateTo) return false;
+          return true;
+        });
+      }
+      const fromFilter = fromFilterEl.value.trim();
+      if (fromFilter !== "") {
+        rows = rows.filter((r) => String(r["來自"] ?? "").trim() === fromFilter);
+      }
+
       const sampleForCols = rows.length > 0 ? rows[0] : recordsCache[0];
       const displayCols = buildDisplayColumns(
         sampleForCols,
@@ -2212,7 +2347,9 @@
       }
 
       recordsCache = sortRowsStable(data || []);
+      refreshFromFilterOptions();
       await pullSharedMenus();
+      applyFiltersFromQuery();
       renderFilteredTable();
     }
 
