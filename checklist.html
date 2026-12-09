@@ -205,7 +205,7 @@
       min-width: 0;
       max-width: 100%;
     }
-    /* 第一列：分類、廠商、樓層、位置、來自、提交日期。寬度不夠時位置獨立一列 */
+    /* 第一列：寬度足夠時橫排。寬度不足時改為直列，標籤與內容同一行 */
     .record-card-row--6 {
       display: flex;
       flex-wrap: nowrap;
@@ -220,18 +220,41 @@
       max-width: none;
       box-sizing: border-box;
     }
-    .record-card-row--6.is-location-stacked {
-      flex-wrap: wrap;
+    .record-card.is-narrow-card .record-card-header {
+      flex-direction: column;
+      align-items: flex-start;
+      justify-content: flex-start;
+      gap: 8px;
+    }
+    .record-card.is-narrow-card .record-card-header-actions {
+      width: 100%;
+      justify-content: flex-start;
+    }
+    .record-card.is-narrow-card .record-card-row--6 {
+      flex-direction: column;
+      flex-wrap: nowrap;
+      align-items: stretch;
+      gap: 10px;
       overflow: visible;
     }
-    .record-card-row--6.is-location-stacked .record-field:not(.record-field--location) {
-      order: 1;
-    }
-    .record-card-row--6.is-location-stacked .record-field--location {
-      order: 2;
-      flex: 1 0 100%;
-      width: 100%;
+    .record-card.is-narrow-card .record-card-row--6 .record-field {
+      order: 0;
+      display: flex;
+      flex-direction: row;
+      align-items: baseline;
+      gap: 12px;
+      flex: 0 1 auto;
+      width: auto;
       max-width: 100%;
+    }
+    .record-card.is-narrow-card .record-card-row--6 .record-field-label {
+      margin-bottom: 0;
+      flex: 0 0 auto;
+      white-space: nowrap;
+    }
+    .record-card.is-narrow-card .record-card-row--6 .record-field-value {
+      flex: 1 1 auto;
+      min-width: 0;
     }
     .record-card-row--check {
       display: flex;
@@ -1066,21 +1089,42 @@
       .record-list {
         padding: 8px;
       }
-      .record-card-row--6 {
-        flex-wrap: wrap;
-        overflow: visible;
-        gap: 10px 16px;
+      .record-card-header {
+        flex-direction: column;
+        align-items: flex-start;
+        justify-content: flex-start;
+        gap: 8px;
       }
-      .record-card-row--6 .record-field:not(.record-field--location) {
-        order: 1;
-        flex: 0 1 auto;
-        max-width: 100%;
-      }
-      .record-card-row--6 .record-field--location {
-        order: 2;
-        flex: 1 0 100%;
+      .record-card-header-actions {
         width: 100%;
+        justify-content: flex-start;
+      }
+      .record-card-row--6 {
+        flex-direction: column;
+        flex-wrap: nowrap;
+        align-items: stretch;
+        gap: 10px;
+        overflow: visible;
+      }
+      .record-card-row--6 .record-field,
+      .record-card-row--6 .record-field--location {
+        order: 0;
+        display: flex;
+        flex-direction: row;
+        align-items: baseline;
+        gap: 12px;
+        flex: 0 1 auto;
+        width: auto;
         max-width: 100%;
+      }
+      .record-card-row--6 .record-field-label {
+        margin-bottom: 0;
+        flex: 0 0 auto;
+        white-space: nowrap;
+      }
+      .record-card-row--6 .record-field-value {
+        flex: 1 1 auto;
+        min-width: 0;
       }
     }
   </style>
@@ -2234,43 +2278,58 @@
       return rows.map((row) => renderRecordListItemHTML(row)).join("");
     }
 
-    /** 大圖模式第一列：依各欄內容寬度再加寬 50% */
+    /** 大圖第一列：放得下就橫排並加寬；放不下就改成直列 */
     function widenTopRowFields(container = recordsListEl) {
       if (viewMode !== "card") return;
-      const fields = container.querySelectorAll(
-        ".record-card-row--6 .record-field:not(.record-field--spacer)"
-      );
-      if (window.matchMedia("(max-width: 720px)").matches) {
-        fields.forEach((el) => {
+      const narrowViewport = window.matchMedia("(max-width: 720px)").matches;
+      const cards = [...container.querySelectorAll(".record-card")];
+      cards.forEach((card) => {
+        card.classList.remove("is-narrow-card");
+        card.querySelectorAll(".record-card-row--6 .record-field").forEach((el) => {
           el.style.width = "";
           el.style.minWidth = "";
           el.style.flex = "";
         });
+      });
+      if (narrowViewport) {
+        cards.forEach((card) => card.classList.add("is-narrow-card"));
         return;
       }
-      fields.forEach((el) => {
-        el.style.width = "auto";
-        el.style.minWidth = "0";
-        el.style.flex = "0 0 auto";
-      });
-      container.querySelectorAll(".record-card-row--6").forEach((row) => {
-        row.classList.remove("is-location-stacked");
-      });
-      fields.forEach((el) => {
-        const w = el.getBoundingClientRect().width;
-        if (w <= 0) return;
-        const target = Math.ceil(w * 1.5);
-        el.style.width = `${target}px`;
-        el.style.flex = `0 0 ${target}px`;
-      });
-      container.querySelectorAll(".record-card-row--6").forEach((row) => {
-        const loc = row.querySelector(".record-field--location");
-        if (!loc) return;
-        if (row.scrollWidth <= row.clientWidth + 1) return;
-        row.classList.add("is-location-stacked");
-        loc.style.width = "";
-        loc.style.flex = "";
-        loc.style.minWidth = "";
+      cards.forEach((card) => {
+        const row = card.querySelector(".record-card-row--6");
+        if (!row) return;
+        const fields = [...row.querySelectorAll(".record-field:not(.record-field--spacer)")];
+        fields.forEach((el) => {
+          el.style.width = "auto";
+          el.style.flex = "0 0 auto";
+        });
+        const overflows = row.scrollWidth > row.clientWidth + 1;
+        fields.forEach((el) => {
+          el.style.width = "";
+          el.style.flex = "";
+        });
+        if (overflows) {
+          card.classList.add("is-narrow-card");
+          return;
+        }
+        fields.forEach((el) => {
+          el.style.width = "auto";
+          el.style.flex = "0 0 auto";
+        });
+        fields.forEach((el) => {
+          const w = el.getBoundingClientRect().width;
+          if (w <= 0) return;
+          const target = Math.ceil(w * 1.5);
+          el.style.width = `${target}px`;
+          el.style.flex = `0 0 ${target}px`;
+        });
+        if (row.scrollWidth > row.clientWidth + 1) {
+          fields.forEach((el) => {
+            el.style.width = "";
+            el.style.flex = "";
+            el.style.minWidth = "";
+          });
+        }
       });
     }
 
