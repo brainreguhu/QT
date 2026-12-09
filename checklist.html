@@ -1409,6 +1409,9 @@
     let viewMode = "card"; // 'card'（大圖顯示） | 'list'（清單式顯示）
     let cachedUserName = null;
     let canEditRecords = false;
+    let canDeleteRecords = false;
+    let canMarkDone = false;
+    let canMarkReview = false;
     const EDIT_FIELDS = ["分類", "樓層", "位置1", "位置2", "位置3", "廠商1", "廠商2", "說明"];
 
     function loadViewMode() {
@@ -1751,6 +1754,9 @@
 
     async function loadEditPermission() {
       canEditRecords = false;
+      canDeleteRecords = false;
+      canMarkDone = false;
+      canMarkReview = false;
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) {
         showViewerLine("");
@@ -1770,11 +1776,22 @@
       cachedUserName = name;
       showViewerLine(name);
       if (!profile || profile.approved === false) return;
-      const level = Number(profile.permission_level);
-      canEditRecords = level === 0 || level === 1;
+      const rawLevel = profile.permission_level;
+      const level = Number(rawLevel);
+      const hasLevel = rawLevel !== null && rawLevel !== undefined && rawLevel !== "" && Number.isFinite(level);
+      canEditRecords = hasLevel && (level === 0 || level === 1 || level === 2);
+      canDeleteRecords = hasLevel && (level === 0 || level === 1);
+      canMarkDone = true;
+      canMarkReview = hasLevel && level >= 0 && level <= 3;
     }
 
-    function checkLockAttr() {
+    function checkLockAttr(checkKey) {
+      if (checkKey === "勾選1") {
+        return canMarkDone ? "" : ` disabled title="登入後即可勾選完成"`;
+      }
+      if (checkKey === "勾選2" || checkKey === "勾選3") {
+        return canMarkReview ? "" : ` disabled title="僅權限 0～3 可勾選"`;
+      }
       return canEditRecords ? "" : ` disabled title="僅權限 0 或 1 可勾選"`;
     }
 
@@ -1998,7 +2015,7 @@
           pk.kind === "id"
             ? `data-pk-id="${escapeAttr(pk.value)}"`
             : `data-pk-serial="${escapeAttr(pk.value)}"`;
-        return `<input type="checkbox" class="row-check" ${pkAttr} data-check-key="${escapeAttr(col.key)}" data-time-key="${escapeAttr(col.timeKey)}" ${checked ? "checked" : ""}${checkLockAttr()} />`;
+        return `<input type="checkbox" class="row-check" ${pkAttr} data-check-key="${escapeAttr(col.key)}" data-time-key="${escapeAttr(col.timeKey)}" ${checked ? "checked" : ""}${checkLockAttr(col.key)} />`;
       }
       return formatCell(col.key, row[col.key]);
     }
@@ -2042,8 +2059,9 @@
     }
 
     function rowActionsHtml(row) {
-      if (!canEditRecords) return "";
-      return `${editButtonHtml(row)}${cellHtml(DELETE_COL, row)}`;
+      const edit = canEditRecords ? editButtonHtml(row) : "";
+      const del = canDeleteRecords ? cellHtml(DELETE_COL, row) : "";
+      return `${edit}${del}`;
     }
 
     function recordMarkClass(row) {
@@ -2153,7 +2171,7 @@
         pk.kind === "id"
           ? `data-pk-id="${escapeAttr(pk.value)}"`
           : `data-pk-serial="${escapeAttr(pk.value)}"`;
-      return `<input type="checkbox" class="row-check${markClass}" ${pkAttr} data-check-key="${escapeAttr(checkKey)}" data-time-key="${escapeAttr(timeKey)}" ${checked ? "checked" : ""}${checkLockAttr()} aria-label="${escapeAttr(ariaLabel)}" />`;
+      return `<input type="checkbox" class="row-check${markClass}" ${pkAttr} data-check-key="${escapeAttr(checkKey)}" data-time-key="${escapeAttr(timeKey)}" ${checked ? "checked" : ""}${checkLockAttr(checkKey)} aria-label="${escapeAttr(ariaLabel)}" />`;
     }
 
     function renderCheckGroupHTML(row, userKey, checkKey, timeKey, checkboxLabel) {
@@ -2647,8 +2665,7 @@
 
       const btn = e.target.closest(".btn-delete");
       if (!(btn instanceof HTMLButtonElement)) return;
-      if (!canEditRecords) return;
-
+      if (!canDeleteRecords) return;
       if (!confirm("確定要刪除此筆紀錄？刪除後無法復原。")) return;
 
       btn.disabled = true;
@@ -2683,12 +2700,16 @@
     recordsListEl.addEventListener("change", async (e) => {
       const t = e.target;
       if (!(t instanceof HTMLInputElement) || !t.classList.contains("row-check")) return;
-      if (!canEditRecords) {
+      const checkKey = t.dataset.checkKey;
+      const allowed =
+        checkKey === "勾選1" ? canMarkDone :
+        checkKey === "勾選2" || checkKey === "勾選3" ? canMarkReview :
+        canEditRecords;
+      if (!allowed) {
         t.checked = !t.checked;
         return;
       }
 
-      const checkKey = t.dataset.checkKey;
       const timeKey = t.dataset.timeKey;
       const checked = t.checked;
       const prev = !checked;
