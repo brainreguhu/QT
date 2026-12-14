@@ -517,6 +517,7 @@
     }
     .report-missing-card {
       width: min(92vw, 320px);
+      max-height: min(86vh, 640px);
       background: var(--panel);
       border: 1px solid var(--border);
       border-radius: 12px;
@@ -562,14 +563,47 @@
       display: flex;
       flex-direction: column;
       gap: 8px;
+      min-height: 0;
+      max-height: min(52vh, 420px);
+      overflow: auto;
+    }
+    .report-missing-zone-row {
+      display: flex;
+      align-items: stretch;
+      gap: 8px;
+    }
+    .report-missing-zone-row > .report-missing-item {
+      flex: 1;
+      width: auto;
+      min-width: 0;
+    }
+    .report-missing-zone-x {
+      flex: 0 0 46px;
+      border: 1px solid rgba(248, 113, 113, 0.5);
+      border-radius: 10px;
+      background: rgba(248, 113, 113, 0.08);
+      color: var(--danger);
+      font-size: 18px;
+      font-weight: 700;
+      font-family: inherit;
+      line-height: 1;
+      cursor: pointer;
+    }
+    .report-missing-zone-x:hover {
+      border-color: var(--danger);
+      background: rgba(248, 113, 113, 0.22);
+      color: #fff;
     }
     .report-missing-add-panel {
       display: flex;
       gap: 8px;
       align-items: center;
     }
-    .report-missing-add-panel[hidden] {
+    #report-missing-add-panel {
       display: none;
+    }
+    #report-missing-add-panel.is-open {
+      display: flex;
     }
     .report-missing-add-panel input {
       flex: 1;
@@ -614,9 +648,9 @@
       border-radius: 10px;
       background: transparent;
       color: var(--accent);
-      font-size: 24px;
+      font-size: 16px;
       font-weight: 700;
-      line-height: 1;
+      line-height: 1.2;
       font-family: inherit;
       cursor: pointer;
       transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
@@ -793,7 +827,7 @@
         <a class="link-btn link-btn--field" href="./field.html">資料管理系統🖥️</a>
       </div>
       <div class="links-row-two" data-vendor-hide>
-        <a class="link-btn" href="./action.html">進度總覽🖥️</a>
+        <button class="link-btn report-missing-open" type="button" id="action-open">進度總覽🖥️</button>
         <button class="link-btn report-missing-open" type="button" id="kilist-open">代辦事項🖥️</button>
       </div>
       <div class="links-row-two">
@@ -833,19 +867,19 @@
       <p id="report-missing-title" class="visually-hidden">選擇工區</p>
       <div id="report-missing-zone-list" class="report-missing-zone-list" role="list"></div>
       <button class="report-missing-item" type="button" id="report-missing-cancel">取消</button>
-      <div class="report-missing-add-panel" id="report-missing-add-panel" hidden>
+      <div class="report-missing-add-panel" id="report-missing-add-panel">
         <input type="text" id="report-missing-zone-input" inputmode="numeric" pattern="[0-9]*" maxlength="8" placeholder="工區號碼" aria-label="工區號碼" />
         <button type="button" class="report-missing-add-confirm" id="report-missing-zone-confirm">確定</button>
       </div>
       <p id="report-missing-add-error" class="report-missing-add-error" hidden role="alert"></p>
-      <button type="button" class="report-missing-add-btn" id="report-missing-add-btn" aria-label="新增工區" aria-expanded="false" hidden>＋</button>
+      <button type="button" class="report-missing-add-btn" id="report-missing-add-btn" aria-label="新增工區" aria-expanded="false" hidden>新增工區</button>
     </div>
   </div>
 
   <div class="zone-manage-overlay" id="zone-manage-overlay" hidden>
     <div class="zone-manage-card" role="dialog" aria-modal="true" aria-labelledby="zone-manage-title">
       <h2 id="zone-manage-title">工區管理</h2>
-      <p class="zone-manage-hint">代辦事項、回報缺失、缺失紀錄管理共用這份工區清單。</p>
+      <p class="zone-manage-hint">代辦事項、回報缺失、缺失紀錄管理、進度總覽共用這份工區清單。</p>
       <p class="zone-manage-status" id="zone-manage-status"></p>
       <div class="zone-manage-list" id="zone-manage-list"></div>
       <div class="zone-manage-add" id="zone-manage-add">
@@ -1068,6 +1102,7 @@
       let base = "./check.html";
       if (zonePickerTarget === "checklist") base = "./checklist.html";
       else if (zonePickerTarget === "kilist") base = "./kilist.html";
+      else if (zonePickerTarget === "action") base = "./action.html";
       return `${base}?zone=${encodeURIComponent(zone)}`;
     }
 
@@ -1075,6 +1110,7 @@
       canAddWorkZoneCurrent = Boolean(allowed);
       if (reportMissingAddBtn) reportMissingAddBtn.hidden = !canAddWorkZoneCurrent;
       if (!canAddWorkZoneCurrent) closeReportMissingAddPanel();
+      renderReportMissingZones();
     }
 
     function loadCustomWorkZones() {
@@ -1112,7 +1148,7 @@
         return "工區清單尚未建立，請至 Supabase Dashboard → SQL Editor 執行 SQL/work_zones.sql";
       }
       if (/duplicate|23505/i.test(msg)) return "這個工區號碼已經存在。";
-      if (/42501|row-level security|permission/i.test(msg)) return "只有權限等級 0 可以新增或修改工區。";
+      if (/42501|row-level security|permission/i.test(msg)) return "只有權限等級 0 可以新增、修改或刪除工區。";
       return msg;
     }
 
@@ -1168,19 +1204,26 @@
       const value = String(rawValue || "").trim();
       if (!canAddWorkZoneCurrent) return { ok: false, message: "僅權限等級 0 可新增工區。" };
       if (!/^\d+$/.test(value)) return { ok: false, message: "請輸入數字工區號碼。" };
+      if (!workZonesReady) return { ok: false, message: workZoneErrorText({ message: "work_zones" }) };
       if (getReportMissingZones().includes(value)) return { ok: false, message: `工區 ${value} 已存在。` };
-      const { data, error } = await supabase
-        .from(WORK_ZONES_TABLE)
-        .insert({ zone_code: value })
-        .select("id, zone_code")
-        .single();
+      const { error } = await supabase.from(WORK_ZONES_TABLE).insert({ zone_code: value });
       if (error) return { ok: false, message: workZoneErrorText(error) };
-      sharedWorkZones = sharedWorkZones || [];
-      sharedWorkZones.push({ id: String(data.id), code: String(data.zone_code) });
-      workZonesReady = true;
+      await loadWorkZones();
+      if (!getReportMissingZones().includes(value)) {
+        return { ok: false, message: "已送出新增，但清單裡還沒有這個工區。" };
+      }
+      return { ok: true, message: `已新增工區 ${value}。` };
+    }
+
+    async function deleteSharedWorkZone(id, code) {
+      if (!canAddWorkZoneCurrent) return { ok: false, message: "僅權限等級 0 可刪除工區。" };
+      if (!workZonesReady || !id) return { ok: false, message: "工區清單尚未就緒，無法刪除。" };
+      const { error } = await supabase.from(WORK_ZONES_TABLE).delete().eq("id", id);
+      if (error) return { ok: false, message: workZoneErrorText(error) };
+      sharedWorkZones = (sharedWorkZones || []).filter((zone) => zone.id !== id);
       renderReportMissingZones();
       renderZoneManager();
-      return { ok: true, message: `已新增工區 ${value}。` };
+      return { ok: true, message: `已刪除工區 ${code}。` };
     }
 
     async function renameSharedWorkZone(id, rawValue) {
@@ -1203,12 +1246,21 @@
 
     function renderReportMissingZones() {
       if (!reportMissingZoneList) return;
-      const zones = getReportMissingZones();
+      const zones = workZonesReady && Array.isArray(sharedWorkZones)
+        ? [...sharedWorkZones].sort((a, b) => Number(a.code) - Number(b.code))
+        : fallbackZoneCodes().map((code) => ({ id: "", code }));
+      const canDelete = canAddWorkZoneCurrent && workZonesReady;
       reportMissingZoneList.innerHTML = zones
-        .map(
-          (zone) =>
-            `<a class="report-missing-item" role="listitem" href="${getZonePickerHref(zone)}">${zone}</a>`
-        )
+        .map((zone) => {
+          const code = String(zone.code);
+          const removeBtn = canDelete
+            ? `<button type="button" class="report-missing-zone-x" data-zone-delete data-zone-id="${zone.id}" data-zone-code="${code}" aria-label="刪除工區 ${code}">×</button>`
+            : "";
+          return `<div class="report-missing-zone-row" role="listitem">
+            <a class="report-missing-item" href="${getZonePickerHref(code)}">${code}</a>
+            ${removeBtn}
+          </div>`;
+        })
         .join("");
     }
 
@@ -1223,28 +1275,28 @@
       }
     }
 
+    function isReportMissingAddOpen() {
+      return Boolean(reportMissingAddPanel?.classList.contains("is-open"));
+    }
+
     function closeReportMissingAddPanel() {
       if (!reportMissingAddPanel || !reportMissingAddBtn) return;
-      reportMissingAddPanel.hidden = true;
+      reportMissingAddPanel.classList.remove("is-open");
       reportMissingAddBtn.setAttribute("aria-expanded", "false");
       if (reportMissingZoneInput) reportMissingZoneInput.value = "";
       setReportMissingAddError("");
     }
 
     function openReportMissingAddPanel() {
-      if (!canAddWorkZoneCurrent) return;
+      if (!canAddWorkZoneCurrent) {
+        setReportMissingAddError("僅權限等級 0 可新增工區。");
+        return;
+      }
       if (!reportMissingAddPanel || !reportMissingAddBtn) return;
       setReportMissingAddError("");
-      reportMissingAddPanel.hidden = false;
+      reportMissingAddPanel.classList.add("is-open");
       reportMissingAddBtn.setAttribute("aria-expanded", "true");
       reportMissingZoneInput?.focus();
-    }
-
-    function toggleReportMissingAddPanel() {
-      if (!canAddWorkZoneCurrent) return;
-      if (!reportMissingAddPanel) return;
-      if (reportMissingAddPanel.hidden) openReportMissingAddPanel();
-      else closeReportMissingAddPanel();
     }
 
     async function confirmReportMissingZone() {
@@ -1274,7 +1326,7 @@
     }
 
     function openReportMissingModal(target = "check") {
-      zonePickerTarget = ["checklist", "kilist"].includes(target) ? target : "check";
+      zonePickerTarget = ["checklist", "kilist", "action"].includes(target) ? target : "check";
       closeReportMissingAddPanel();
       renderReportMissingZones();
       reportMissingOverlay.hidden = false;
@@ -1294,8 +1346,20 @@
     reportMissingOpen?.addEventListener("click", () => openReportMissingModal("check"));
     checklistManageOpen?.addEventListener("click", () => openReportMissingModal("checklist"));
     document.getElementById("kilist-open")?.addEventListener("click", () => openReportMissingModal("kilist"));
+    document.getElementById("action-open")?.addEventListener("click", () => openReportMissingModal("action"));
     reportMissingCancel?.addEventListener("click", closeReportMissingModal);
-    reportMissingAddBtn?.addEventListener("click", toggleReportMissingAddPanel);
+    reportMissingAddBtn?.addEventListener("click", openReportMissingAddPanel);
+    reportMissingZoneList?.addEventListener("click", async (e) => {
+      const button = e.target.closest("[data-zone-delete]");
+      if (!button) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const code = button.dataset.zoneCode || "";
+      if (!confirm(`確定刪除工區 ${code}？`)) return;
+      const result = await deleteSharedWorkZone(button.dataset.zoneId || "", code);
+      if (!result.ok) setReportMissingAddError(result.message);
+      else setReportMissingAddError("");
+    });
     reportMissingZoneConfirm?.addEventListener("click", confirmReportMissingZone);
     reportMissingZoneInput?.addEventListener("keydown", (e) => {
       if (e.key === "Enter") {
@@ -1339,7 +1403,7 @@
         return;
       }
       if (e.key === "Escape" && reportMissingOverlay?.classList.contains("is-open")) {
-        if (reportMissingAddPanel && !reportMissingAddPanel.hidden) {
+        if (isReportMissingAddOpen()) {
           closeReportMissingAddPanel();
           return;
         }

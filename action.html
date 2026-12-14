@@ -2360,6 +2360,8 @@
       if (data) {
         actionRowId = data.id;
         applyPayload(data.payload || {});
+        ensureToolbarZoneOption(document.getElementById("toolbarZoneSelect"), workZone);
+        syncWorkZoneHiddenFromSelect();
         setActionDataStatus("雲端資料已載入", "ok");
       } else {
         setActionDataStatus("尚無雲端儲存資料", "warn");
@@ -2450,6 +2452,18 @@
       true
     );
 
+    function ensureToolbarZoneOption(zoneSel, value) {
+      const v = String(value || "").trim();
+      if (!zoneSel || !v) return;
+      if (!Array.from(zoneSel.options).some((o) => o.value === v)) {
+        const opt = document.createElement("option");
+        opt.value = v;
+        opt.textContent = v;
+        zoneSel.appendChild(opt);
+      }
+      zoneSel.value = v;
+    }
+
     const paramsInit = new URLSearchParams(window.location.search);
     const wzParam = paramsInit.get("工區") || paramsInit.get("zone");
     if (wzParam) {
@@ -2458,10 +2472,7 @@
       if (wzEl) {
         wzEl.value = v;
       }
-      const zoneSel = document.getElementById("toolbarZoneSelect");
-      if (zoneSel && Array.from(zoneSel.options).some((o) => o.value === v)) {
-        zoneSel.value = v;
-      }
+      ensureToolbarZoneOption(document.getElementById("toolbarZoneSelect"), v);
     }
     syncWorkZoneHiddenFromSelect();
 
