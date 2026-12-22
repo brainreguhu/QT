@@ -808,6 +808,9 @@
       color-scheme: dark;
       width: 148px;
     }
+    .filter-serial {
+      width: 220px;
+    }
 
     .view-toggle {
       display: inline-flex;
@@ -1136,6 +1139,7 @@
         <h1 id="page-title">缺失紀錄清單</h1>
         <div class="toolbar-actions">
           <span class="work-zone-tag" id="work-zone-display" title="工區"></span>
+          <button type="button" class="btn" id="export-excel-btn">輸出Excel</button>
           <a class="back-btn" href="./index.html">↩ 返回</a>
         </div>
       </div>
@@ -1144,6 +1148,15 @@
         <div class="filter-panel-head">
           <h1 class="filter-panel-title">篩選條件</h1>
           <p id="filter-result" class="filter-result" role="status" aria-live="polite"></p>
+        </div>
+        <div class="filter-row">
+        <div class="filter-group">
+          <label for="serial-filter" class="filter-label">編號</label>
+          <div class="filter-controls">
+            <input type="text" id="serial-filter" class="filter-select filter-serial" placeholder="輸入編號" aria-label="依編號查詢" autocomplete="off" />
+          </div>
+          <button type="button" class="btn filter-clear" id="clear-serial-filter">清除</button>
+        </div>
         </div>
         <div class="filter-row">
         <div class="filter-group">
@@ -1410,6 +1423,7 @@
     const recordsListEl = document.getElementById("record-list");
     const statusEl = document.getElementById("status");
     const filterResultEl = document.getElementById("filter-result");
+    const serialFilterEl = document.getElementById("serial-filter");
     const categoryFilterEl = document.getElementById("category-filter");
     const doneFilterCheckEl = document.getElementById("done-filter-check");
     const reviewFilterCheckEl = document.getElementById("review-filter-check");
@@ -1470,6 +1484,8 @@
     });
 
     let recordsCache = null;
+    let displayedRows = [];
+    const EXPORT_COLUMNS = ["樓層", "位置1", "位置2", "位置3", "廠商1", "廠商2", "說明"];
     let viewMode = "card"; // 'card'（大圖顯示） | 'list'（清單式顯示）
     let cachedUserName = null;
     let canEditRecords = false;
@@ -1639,6 +1655,7 @@
       if (/^\d{4}-\d{2}-\d{2}$/.test(dateTo)) dateToFilterEl.value = dateTo;
       const from = (params.get("from") || "").trim();
       if (from && optionExists(fromFilterEl, from)) fromFilterEl.value = from;
+      serialFilterEl.value = (params.get("serial") || "").trim();
       doneFilterCheckEl.checked = params.get("done") === "1";
       reviewFilterCheckEl.checked = params.get("review") === "1";
       const view = params.get("view");
@@ -1662,6 +1679,7 @@
       put("d1", dateFromFilterEl.value);
       put("d2", dateToFilterEl.value);
       put("from", fromFilterEl.value);
+      put("serial", serialFilterEl.value);
       if (doneFilterCheckEl.checked) params.set("done", "1");
       if (reviewFilterCheckEl.checked) params.set("review", "1");
       params.set("view", viewMode === "list" ? "list" : "card");
@@ -1702,6 +1720,13 @@
       renderFilteredTable();
     });
 
+    serialFilterEl.addEventListener("input", () => {
+      renderFilteredTable();
+    });
+    document.getElementById("clear-serial-filter").addEventListener("click", () => {
+      serialFilterEl.value = "";
+      renderFilteredTable();
+    });
     document.getElementById("clear-category-filter").addEventListener("click", () => {
       categoryFilterEl.selectedIndex = 0;
       renderFilteredTable();
@@ -2374,16 +2399,21 @@
       recordsListEl.innerHTML = "";
 
       if (!recordsCache || recordsCache.length === 0) {
+        displayedRows = [];
         recordsListEl.innerHTML = `<div class="empty">尚無資料</div>`;
         setFilterResult("共 0 筆。", "muted");
         return;
       }
 
+      const serialFilter = serialFilterEl.value.trim().toLowerCase();
       const catFilter = categoryFilterEl.value.trim();
       const vendor1Filter = vendor1FilterEl.value.trim();
       const vendor2Filter = vendor2FilterEl.value.trim();
       const floorFilter = floorFilterEl.value.trim();
       let rows = recordsCache;
+      if (serialFilter !== "") {
+        rows = rows.filter((r) => String(r["編號"] ?? "").toLowerCase().includes(serialFilter));
+      }
       if (catFilter !== "") {
         rows = rows.filter((r) => String(r["分類"] ?? "").trim() === catFilter);
       }
@@ -2445,6 +2475,7 @@
         (c) => c.kind !== "delete" && !(c.kind === "single" && c.key === "編號")
       );
 
+      displayedRows = rows;
       if (rows.length === 0) {
         recordsListEl.innerHTML = `<div class="empty">無符合篩選條件的資料。</div>`;
         setFilterResult("共 0 筆（依篩選條件）。", "muted");
@@ -2461,9 +2492,169 @@
       setFilterResult(`共 ${rows.length} 筆。`);
     }
 
+    function xmlEscape(value) {
+      return String(value ?? "")
+        .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+    }
+
+    function crc32(bytes) {
+      let crc = 0xffffffff;
+      for (let i = 0; i < bytes.length; i += 1) {
+        crc ^= bytes[i];
+        for (let bit = 0; bit < 8; bit += 1) {
+          crc = (crc >>> 1) ^ (crc & 1 ? 0xedb88320 : 0);
+        }
+      }
+      return (crc ^ 0xffffffff) >>> 0;
+    }
+
+    function zipBytes(parts) {
+      const size = parts.reduce((sum, part) => sum + part.length, 0);
+      const out = new Uint8Array(size);
+      let offset = 0;
+      for (const part of parts) {
+        out.set(part, offset);
+        offset += part.length;
+      }
+      return out;
+    }
+
+    function zipNumber(value, size) {
+      const bytes = new Uint8Array(size);
+      for (let i = 0; i < size; i += 1) bytes[i] = (value >>> (8 * i)) & 255;
+      return bytes;
+    }
+
+    function buildZip(files) {
+      const encoder = new TextEncoder();
+      const locals = [];
+      const centrals = [];
+      let offset = 0;
+      for (const file of files) {
+        const name = encoder.encode(file.name);
+        const data = encoder.encode(file.data);
+        const crc = crc32(data);
+        const local = zipBytes([
+          zipNumber(0x04034b50, 4),
+          zipNumber(20, 2),
+          zipNumber(0x0800, 2),
+          zipNumber(0, 2),
+          zipNumber(0, 2),
+          zipNumber(0, 2),
+          zipNumber(crc, 4),
+          zipNumber(data.length, 4),
+          zipNumber(data.length, 4),
+          zipNumber(name.length, 2),
+          zipNumber(0, 2),
+          name,
+          data,
+        ]);
+        const central = zipBytes([
+          zipNumber(0x02014b50, 4),
+          zipNumber(20, 2),
+          zipNumber(20, 2),
+          zipNumber(0x0800, 2),
+          zipNumber(0, 2),
+          zipNumber(0, 2),
+          zipNumber(0, 2),
+          zipNumber(crc, 4),
+          zipNumber(data.length, 4),
+          zipNumber(data.length, 4),
+          zipNumber(name.length, 2),
+          zipNumber(0, 2),
+          zipNumber(0, 2),
+          zipNumber(0, 2),
+          zipNumber(0, 2),
+          zipNumber(0, 4),
+          zipNumber(offset, 4),
+          name,
+        ]);
+        locals.push(local);
+        centrals.push(central);
+        offset += local.length;
+      }
+      const centralDir = zipBytes(centrals);
+      const end = zipBytes([
+        zipNumber(0x06054b50, 4),
+        zipNumber(0, 2),
+        zipNumber(0, 2),
+        zipNumber(files.length, 2),
+        zipNumber(files.length, 2),
+        zipNumber(centralDir.length, 4),
+        zipNumber(offset, 4),
+        zipNumber(0, 2),
+      ]);
+      return zipBytes([...locals, centralDir, end]);
+    }
+
+    function excelColumnName(index) {
+      return String.fromCharCode(65 + index);
+    }
+
+    function excelCell(columnIndex, rowNumber, value) {
+      const text = xmlEscape(value);
+      const space = /^\s|\s$/.test(String(value ?? "")) ? ' xml:space="preserve"' : "";
+      return `<c r="${excelColumnName(columnIndex)}${rowNumber}" t="inlineStr"><is><t${space}>${text}</t></is></c>`;
+    }
+
+    function buildChecklistXlsx(rows) {
+      const sheetRows = [
+        `<row r="1">${EXPORT_COLUMNS.map((name, index) => excelCell(index, 1, name)).join("")}</row>`,
+        ...rows.map((row, rowIndex) => {
+          const rowNumber = rowIndex + 2;
+          const cells = EXPORT_COLUMNS.map((key, index) => excelCell(index, rowNumber, row?.[key] ?? "")).join("");
+          return `<row r="${rowNumber}">${cells}</row>`;
+        }),
+      ].join("");
+      const files = [
+        {
+          name: "[Content_Types].xml",
+          data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>`,
+        },
+        {
+          name: "_rels/.rels",
+          data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
+        },
+        {
+          name: "xl/workbook.xml",
+          data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="缺失紀錄" sheetId="1" r:id="rId1"/></sheets></workbook>`,
+        },
+        {
+          name: "xl/_rels/workbook.xml.rels",
+          data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>`,
+        },
+        {
+          name: "xl/worksheets/sheet1.xml",
+          data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>${sheetRows}</sheetData></worksheet>`,
+        },
+      ];
+      return new Blob([buildZip(files)], {
+        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      });
+    }
+
+    function exportDisplayedExcel() {
+      if (!displayedRows.length) {
+        setStatus("目前沒有可輸出的資料。", "error");
+        return;
+      }
+      const blob = buildChecklistXlsx(displayedRows);
+      const link = document.createElement("a");
+      const url = URL.createObjectURL(blob);
+      link.href = url;
+      link.download = `${WORK_ZONE_VALUE}缺失紀錄.xlsx`;
+      link.click();
+      URL.revokeObjectURL(url);
+      setStatus(`已輸出 ${displayedRows.length} 筆。`, "ok");
+    }
+
     async function loadRecords() {
       setStatus("");
       setFilterResult("讀取中…", "muted");
+      displayedRows = [];
       recordsListEl.innerHTML = "";
       await loadEditPermission();
 
@@ -2842,6 +3033,7 @@
       await loadRecords();
     });
 
+    document.getElementById("export-excel-btn")?.addEventListener("click", exportDisplayedExcel);
     categoryFilterEl.addEventListener("change", () => {
       renderFilteredTable();
     });
