@@ -734,31 +734,52 @@
     .filter-result.error {
       color: var(--danger);
     }
-    .filter-row {
-      display: flex;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 12px 20px;
-    }
-    .filter-row + .filter-row {
-      margin-top: 10px;
+    .filter-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px 16px;
     }
     .filter-group {
+      display: grid;
+      grid-template-columns: 2.2em minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+    .filter-group--wide {
+      grid-column: 1 / -1;
+    }
+    .filter-controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+    .filter-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px 20px;
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid rgba(145, 168, 210, 0.22);
+    }
+    .filter-checks {
       display: flex;
       align-items: center;
       flex-wrap: wrap;
-      gap: 6px 10px;
-      min-height: 0;
+      gap: 8px 18px;
     }
-    .filter-group--status-start {
-      margin-left: auto;
-    }
-    .filter-group--view-mode {
-      margin-left: auto;
-    }
-    .filter-controls,
-    .filter-checks {
-      display: contents;
+    .filter-check-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin: 0;
+      color: var(--muted);
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
     }
     .filter-label {
       font-size: 17px;
@@ -788,7 +809,8 @@
     }
     .filter-select {
       min-width: 0;
-      width: 138px;
+      width: 100%;
+      flex: 1 1 0;
       max-width: 100%;
       border-radius: 6px;
       border: 1px solid var(--border);
@@ -806,10 +828,6 @@
     }
     .filter-date {
       color-scheme: dark;
-      width: 148px;
-    }
-    .filter-serial {
-      width: 220px;
     }
 
     .view-toggle {
@@ -1047,47 +1065,36 @@
       .filter-panel {
         padding: 12px;
       }
-      .filter-row {
-        flex-direction: column;
-        align-items: stretch;
+      .filter-grid {
+        grid-template-columns: 1fr;
         gap: 10px;
       }
       .filter-group,
-      .filter-group--status-start,
-      .filter-group--view-mode {
-        margin-left: 0;
-        width: 100%;
-        display: grid;
-        grid-template-columns: 5.5em minmax(0, 1fr) auto;
+      .filter-group--wide {
+        grid-column: auto;
+        grid-template-columns: 2.2em minmax(0, 1fr) auto;
         align-items: start;
-        column-gap: 8px;
-        row-gap: 6px;
-      }
-      .filter-checks {
-        display: flex;
-        flex-direction: column;
-        gap: 8px;
-        width: 100%;
-      }
-      .filter-checks .filter-group {
-        grid-template-columns: minmax(0, 1fr) auto;
-        align-items: center;
-      }
-      .filter-checks .filter-label {
-        white-space: nowrap;
       }
       .filter-controls {
-        display: flex;
         flex-direction: column;
-        gap: 6px;
-        min-width: 0;
+        align-items: stretch;
       }
       .filter-select {
         width: 100%;
+        flex: none;
       }
-      .filter-group--view-mode {
-        grid-template-columns: 1fr;
-        justify-items: start;
+      .filter-toolbar {
+        flex-direction: column;
+        align-items: stretch;
+      }
+      .filter-checks {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 8px;
+      }
+      .filter-check-item {
+        justify-content: space-between;
+        width: 100%;
       }
       .record-list {
         padding: 8px;
@@ -1149,16 +1156,14 @@
           <h1 class="filter-panel-title">篩選條件</h1>
           <p id="filter-result" class="filter-result" role="status" aria-live="polite"></p>
         </div>
-        <div class="filter-row">
+        <div class="filter-grid">
         <div class="filter-group">
           <label for="serial-filter" class="filter-label">編號</label>
           <div class="filter-controls">
-            <input type="text" id="serial-filter" class="filter-select filter-serial" placeholder="輸入編號" aria-label="依編號查詢" autocomplete="off" />
+            <input type="text" id="serial-filter" class="filter-select" placeholder="輸入編號" aria-label="依編號查詢" autocomplete="off" />
           </div>
           <button type="button" class="btn filter-clear" id="clear-serial-filter">清除</button>
         </div>
-        </div>
-        <div class="filter-row">
         <div class="filter-group">
           <label for="category-filter" class="filter-label">分類</label>
           <div class="filter-controls">
@@ -1180,30 +1185,6 @@
           </div>
           <button type="button" class="btn filter-clear" id="clear-vendor-filter">清除</button>
         </div>
-        <div class="filter-checks">
-        <div class="filter-group filter-group--status-start">
-          <span class="filter-label">隱藏已完成</span>
-          <input
-            type="checkbox"
-            id="done-filter-check"
-            class="filter-check"
-            title="勾選後隱藏已完成項目"
-            aria-label="勾選後不顯示已完成之紀錄"
-          />
-        </div>
-        <div class="filter-group">
-          <span class="filter-label">隱藏已覆核</span>
-          <input
-            type="checkbox"
-            id="review-filter-check"
-            class="filter-check"
-            title="勾選後隱藏已覆核項目"
-            aria-label="勾選後不顯示已覆核之紀錄"
-          />
-        </div>
-        </div>
-        </div>
-        <div class="filter-row">
         <div class="filter-group">
           <label for="floor-filter" class="filter-label">樓層</label>
           <div class="filter-controls">
@@ -1213,7 +1194,7 @@
           </div>
           <button type="button" class="btn filter-clear" id="clear-floor-filter">清除</button>
         </div>
-        <div class="filter-group">
+        <div class="filter-group filter-group--wide">
           <span class="filter-label">位置</span>
           <div class="filter-controls">
             <select id="loc1-filter" class="filter-select" aria-label="依位置1篩選"></select>
@@ -1222,17 +1203,8 @@
           </div>
           <button type="button" class="btn filter-clear" id="clear-location-filter">清除</button>
         </div>
-        <div class="filter-group filter-group--view-mode">
-          <label class="view-toggle" for="view-mode-toggle" title="切換清單顯示樣式">
-            <input id="view-mode-toggle" class="view-toggle-input" type="checkbox" />
-            <span class="view-toggle-track" aria-hidden="true"></span>
-            <span id="view-mode-text" class="view-toggle-text">大圖顯示</span>
-          </label>
-        </div>
-        </div>
-        <div class="filter-row">
-        <div class="filter-group">
-          <span class="filter-label">日期篩選</span>
+        <div class="filter-group filter-group--wide">
+          <span class="filter-label">日期</span>
           <div class="filter-controls">
             <input type="date" id="date-from-filter" class="filter-select filter-date" aria-label="開始日期" />
             <input type="date" id="date-to-filter" class="filter-select filter-date" aria-label="結束日期" />
@@ -1248,6 +1220,35 @@
           </div>
           <button type="button" class="btn filter-clear" id="clear-from-filter">清除</button>
         </div>
+        </div>
+        <div class="filter-toolbar">
+          <div class="filter-checks">
+            <label class="filter-check-item" for="done-filter-check">
+              <span>隱藏已完成</span>
+              <input
+                type="checkbox"
+                id="done-filter-check"
+                class="filter-check"
+                title="勾選後隱藏已完成項目"
+                aria-label="勾選後不顯示已完成之紀錄"
+              />
+            </label>
+            <label class="filter-check-item" for="review-filter-check">
+              <span>隱藏已覆核</span>
+              <input
+                type="checkbox"
+                id="review-filter-check"
+                class="filter-check"
+                title="勾選後隱藏已覆核項目"
+                aria-label="勾選後不顯示已覆核之紀錄"
+              />
+            </label>
+          </div>
+          <label class="view-toggle" for="view-mode-toggle" title="切換清單顯示樣式">
+            <input id="view-mode-toggle" class="view-toggle-input" type="checkbox" />
+            <span class="view-toggle-track" aria-hidden="true"></span>
+            <span id="view-mode-text" class="view-toggle-text">大圖顯示</span>
+          </label>
         </div>
       </div>
       <div class="table-wrap">
